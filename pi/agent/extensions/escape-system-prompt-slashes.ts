@@ -1,43 +1,261 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 /**
- * Providers for which slash-command tokens in the system prompt are escaped
- * before sending. Add or remove provider IDs here as needed.
+ * Providers for which real slash-command tokens in the system prompt are
+ * escaped before sending. Add or remove provider IDs here as needed.
  */
 export const ENABLED_PROVIDERS: readonly string[] = [
 	"antigravity",
 	"devin",
 ];
 
-const ENABLED_PROVIDER_SET = new Set(ENABLED_PROVIDERS);
+/**
+ * Whether to also escape when the selected model is a Pi virtual/router model
+ * (`api === "pi-virtual"`), since virtual routing happens after
+ * `context_with_system` and may route or fall back to an enabled provider.
+ */
+export const ESCAPE_FOR_VIRTUAL_MODELS = true;
 
 /**
- * Matches standalone slash-command tokens such as `/grill-me`, `/plan`, or
- * `/bg` while leaving file paths (`/Users/zpan/...`), URLs (`https://...`),
- * XML closing tags (`</rules>`), and fractions (`1/2`) untouched.
- *
- * Inserting U+200B (ZERO WIDTH SPACE) before `/` prevents downstream ACP/CLI
- * slash-command parsers (e.g. `agy acp`) from expanding them.
+ * Built-in upstream slash commands (e.g. Antigravity `agy` / Devin) that may
+ * not be registered as Pi commands via `pi.getCommands()`.
+ * Combined at runtime with all commands returned by `pi.getCommands()`.
  */
-const SLASH_COMMAND_RE =
-	/(^|[\s`(\[{"'‘“])\/(?=[a-zA-Z][a-zA-Z0-9:_-]*(?:[\s`)\]}"'’”,.;:!?]|$))/g;
+export const UPSTREAM_SLASH_COMMANDS: readonly string[] = [
+	"add-dir",
+	"agent",
+	"agents",
+	"boost",
+	"browser",
+	"changelog",
+	"clear",
+	"compact",
+	"config",
+	"context",
+	"cost",
+	"diff",
+	"doctor",
+	"effort",
+	"exit",
+	"goal",
+	"grill-me",
+	"help",
+	"init",
+	"learn",
+	"login",
+	"logout",
+	"mcp",
+	"memory",
+	"mode",
+	"model",
+	"models",
+	"new",
+	"permissions",
+	"plan",
+	"plugin",
+	"plugins",
+	"quit",
+	"quota",
+	"remote-control",
+	"resume",
+	"review",
+	"sandbox",
+	"schedule",
+	"settings",
+	"skills",
+	"status",
+	"swarm",
+	"teamwork",
+	"think",
+	"update",
+	"usage",
+];
 
-export function escapeSystemPromptSlashes(systemPrompt: string): string {
-	return systemPrompt.replace(SLASH_COMMAND_RE, "$1\u200B/");
+const ENABLED_PROVIDER_SET = new Set(ENABLED_PROVIDERS);
+const UPSTREAM_COMMAND_SET = new Set(UPSTREAM_SLASH_COMMANDS.map((cmd) => cmd.toLowerCase()));
+const VIRTUAL_MODEL_API = "pi-virtual";
+
+/**
+ * Locates candidate standalone `/command` tokens while skipping multi-segment
+ * file paths (`/Users/zpan/...`), URLs (`https://...`), XML closing tags
+ * (`</rules>`), and ratios (`1/2`, `read/write`).
+ *
+ * Candidates are then checked against the real command set (Pi's registered
+ * commands from `pi.getCommands()` plus `UPSTREAM_SLASH_COMMANDS`), so bare
+ * root paths like `/tmp`, `/etc`, or `/dev` are never modified.
+ */
+const CANDIDATE_SLASH_TOKEN_RE =
+	/(^|[\s`(\[{"'‘“])\/([a-zA-Z][a-zA-Z0-9:_-]*)(?=[\s`)\]}"'’”,.;:!?]|$)/g;
+
+interface ModelLike {
+	provider?: string;
+	api?: string;
+}
+
+interface SystemMessageLike {
+	role: "system";
+	content: string | Array<{ type: string; text?: string }>;
+	sections?: Record<string, string | null>;
+}
+
+export function collectKnownSlashCommands(pi?: Pick<ExtensionAPI, "getCommands">): Set<string> {
+	const known = new Set<string>(UPSTREAM_COMMAND_SET);
+	if (!pi) {
+		return known;
+	}
+	try {
+		for (const cmd of pi.getCommands()) {
+			const normalized = cmd.name.replace(/^\/+/, "").toLowerCase();
+			if (normalized) {
+				known.add(normalized);
+			}
+		}
+	} catch {
+		// Fall back to UPSTREAM_COMMAND_SET if getCommands() is unavailable.
+	}
+	return known;
+}
+
+export function isKnownSlashCommand(token: string, knownCommands: ReadonlySet<string>): boolean {
+	const normalized = token.toLowerCase();
+	if (knownCommands.has(normalized)) {
+		return true;
+	}
+	const colonIdx = normalized.indexOf(":");
+	if (colonIdx > 0 && knownCommands.has(normalized.slice(0, colonIdx))) {
+		return true;
+	}
+	return false;
+}
+
+export function escapeSystemPromptSlashes(
+	systemPrompt: string,
+	knownCommands: ReadonlySet<string> = UPSTREAM_COMMAND_SET,
+): string {
+	return systemPrompt.replace(CANDIDATE_SLASH_TOKEN_RE, (match, prefix: string, cmd: string) => {
+		if (!isKnownSlashCommand(cmd, knownCommands)) {
+			return match;
+		}
+		return `${prefix}\u200B/${cmd}`;
+	});
+}
+
+export function shouldEscapeForModel(model: ModelLike | undefined): boolean {
+	if (!model) {
+		return false;
+	}
+	if (model.provider && ENABLED_PROVIDER_SET.has(model.provider)) {
+		return true;
+	}
+	if (ESCAPE_FOR_VIRTUAL_MODELS && model.api === VIRTUAL_MODEL_API) {
+		return true;
+	}
+	return false;
+}
+
+function escapeSystemContent(
+	content: SystemMessageLike["content"],
+	knownCommands: ReadonlySet<string>,
+): { content: SystemMessageLike["content"]; changed: boolean } {
+	if (typeof content === "string") {
+		const escaped = escapeSystemPromptSlashes(content, knownCommands);
+		return { content: escaped, changed: escaped !== content };
+	}
+	let changed = false;
+	const mapped = content.map((block) => {
+		if (block.type !== "text" || typeof block.text !== "string") {
+			return block;
+		}
+		const escaped = escapeSystemPromptSlashes(block.text, knownCommands);
+		if (escaped === block.text) {
+			return block;
+		}
+		changed = true;
+		return { ...block, text: escaped };
+	});
+	return { content: changed ? mapped : content, changed };
+}
+
+function escapeSystemSections(
+	sections: Record<string, string | null>,
+	knownCommands: ReadonlySet<string>,
+): { sections: Record<string, string | null>; changed: boolean } {
+	let changed = false;
+	const mapped: Record<string, string | null> = {};
+	for (const [key, value] of Object.entries(sections)) {
+		if (typeof value !== "string") {
+			mapped[key] = value;
+			continue;
+		}
+		const escaped = escapeSystemPromptSlashes(value, knownCommands);
+		if (escaped !== value) {
+			changed = true;
+		}
+		mapped[key] = escaped;
+	}
+	return { sections: changed ? mapped : sections, changed };
+}
+
+function escapeSystemMessage<T extends SystemMessageLike>(
+	message: T,
+	knownCommands: ReadonlySet<string>,
+): { message: T; changed: boolean } {
+	const contentRes = escapeSystemContent(message.content, knownCommands);
+	const sectionsRes = message.sections ? escapeSystemSections(message.sections, knownCommands) : undefined;
+	if (!contentRes.changed && !sectionsRes?.changed) {
+		return { message, changed: false };
+	}
+	return {
+		message: {
+			...message,
+			content: contentRes.content,
+			...(sectionsRes ? { sections: sectionsRes.sections } : {}),
+		},
+		changed: true,
+	};
 }
 
 export default function escapeSystemPromptSlashesExtension(pi: ExtensionAPI) {
+	// Primary hook: runs before every LLM request (including mid-session model/provider
+	// switches, virtual-model routing, retries, steering, and continuations) on a
+	// request-scoped clone after all `before_agent_start` and `context` handlers have
+	// run, without mutating session history.
+	pi.on("context_with_system", (event, ctx) => {
+		if (!shouldEscapeForModel(ctx.model)) {
+			return;
+		}
+		const knownCommands = collectKnownSlashCommands(pi);
+		let anyChanged = false;
+		const messages = event.messages.map((message) => {
+			if (message.role !== "system") {
+				return message;
+			}
+			const result = escapeSystemMessage(message, knownCommands);
+			if (result.changed) {
+				anyChanged = true;
+			}
+			return result.message;
+		});
+		if (!anyChanged) {
+			return;
+		}
+		return { messages };
+	});
+
+	// Fallback hook: if another extension set `forceSystemPrompt`, Pi projects it after
+	// `context_with_system`, so escape it here without setting `forceSystemPrompt` ourselves.
 	pi.on("before_agent_start", (event, ctx) => {
-		const provider = ctx.model?.provider;
-		if (!provider || !ENABLED_PROVIDER_SET.has(provider)) {
+		if (!shouldEscapeForModel(ctx.model)) {
 			return;
 		}
-		const escaped = escapeSystemPromptSlashes(event.systemPrompt);
-		if (escaped === event.systemPrompt) {
+		const forced = event.systemPromptOptions.forceSystemPrompt;
+		if (typeof forced !== "string") {
 			return;
 		}
-		return {
-			systemPrompt: escaped,
-		};
+		const knownCommands = collectKnownSlashCommands(pi);
+		const escaped = escapeSystemPromptSlashes(forced, knownCommands);
+		if (escaped !== forced) {
+			event.systemPromptOptions.forceSystemPrompt = escaped;
+		}
 	});
 }
