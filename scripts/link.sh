@@ -160,11 +160,11 @@ function link_herdr_app() {
     local path
     for path in keys.json settings.json layouts/brglng.json \
         themes/rose-pine.json themes/rose-pine-dawn.json \
-        mods/brglng-spaces/main.js mods/brglng-spaces/mod.json \
-        mods/brglng-tabs/main.js mods/brglng-tabs/mod.json \
-        mods/brglng-tabs/cpu.svg mods/brglng-tabs/memory.svg \
-        mods/brglng-prefix/main.js mods/brglng-prefix/mod.json \
-        mods/brglng-system-toast/main.js mods/brglng-system-toast/mod.json; do
+        mods/brglng-spaces \
+        mods/brglng-tabs \
+        mods/brglng-tabs \
+        mods/brglng-prefix \
+        mods/brglng-system-toast; do
         link "config/herdr-app/$path" "$app_home/$path"
     done
     link "config/herdr-core/config.toml" "$HOME/.config/herdr-core/config.toml"

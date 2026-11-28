@@ -196,14 +196,14 @@
     "{\"source\":\"npm:@furbyhaxx/pi-session-naming\",\"scope\":\"user\"}": "0.2.1",
     "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.12.0",
     "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.9",
-    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.16.0",
+    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.16.1",
     "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.16"
   },
   "pi-currency-cost": {
     "currencies": {
       "CNY": {
         "usdRate": 0.15028,
-        "updatedAt": 1795873248282
+        "updatedAt": 1795876903749
       }
     },
     "exchangeRateSource": {
