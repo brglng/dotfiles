@@ -1,3 +1,23 @@
+-- Return the name of the deepest configured workspace containing `dir`, or nil.
+local function match_workspace(dir)
+    local dirman = require("neorg").modules.get_module("core.dirman")
+    if not dirman or not dir then
+        return nil
+    end
+    dir = vim.fs.normalize(vim.fs.abspath(dir))
+    local best_name, best_len = nil, -1
+    for name, path in pairs(dirman.get_workspaces()) do
+        if name ~= "default" then
+            local root = vim.fs.normalize(tostring(path))
+            -- Match only at a path boundary, so ~/notes does not match ~/notes2
+            if (dir == root or vim.startswith(dir, root .. "/")) and #root > best_len then
+                best_name, best_len = name, #root
+            end
+        end
+    end
+    return best_name
+end
+
 return {
     "nvim-neorg/neorg",
     -- version = "*", -- Pin Neorg to the latest stable release
@@ -9,13 +29,6 @@ return {
         -- { "folke/snacks.nvim" },
         { "jbyuki/nabla.nvim" },
         { "nvim-neorg/neorg-telescope" },
-        { "benlubas/neorg-conceal-wrap" },
-        -- { "benlubas/neorg-interim-ls" },
-        -- {
-        --     "benlubas/neorg-query",
-        --     -- "brglng/neorg-query",
-        --     -- branch = "feature/windows",
-        -- },
         { dir = vim.fs.normalize("~/github/brglng/neorg-indexer") },
         -- { dir = vim.fs.normalize("~/github/brglng/neorg-nabla") },
         { dir = vim.fs.normalize("~/github/brglng/neorg-math-renderer") },
@@ -26,11 +39,6 @@ return {
     cmd = "Neorg",
     opts = {
         load = {
-            -- ["core.completion"] = {
-            --     config = {
-            --         engine = { module_name = "external.lsp-completion" }
-            --     }
-            -- },
             ["core.concealer"] = {
                 config = {
                     icon_preset = "diamond",
@@ -54,17 +62,7 @@ return {
                         if vim.fn.argc(-1) ~= 0 then
                             return nil
                         end
-                        local dirman = require("neorg").modules.get_module("core.dirman")
-                        local cwd = vim.uv.cwd()
-                        if not cwd then
-                            return nil
-                        end
-                        cwd = vim.fs.normalize(vim.fs.abspath(cwd))
-                        for name, path in pairs(dirman.get_workspaces()) do
-                            if vim.startswith(cwd, tostring(path:resolve():to_absolute())) then
-                                return name
-                            end
-                        end
+                        return match_workspace(vim.fn.getcwd())
                     end
                 }
             },
@@ -110,35 +108,6 @@ return {
                     }
                 }
             },
-            ["external.conceal-wrap"] = {},
-            -- ["external.interim-ls"] = {
-            --     config = {
-            --         completion_provider = {
-            --             -- Enable or disable the completion provider
-            --             enable = true,
-            --
-            --             -- Show file contents as documentation when you complete a file name
-            --             documentation = true,
-            --
-            --             -- Try to complete categories provided by Neorg Query. Requires `benlubas/neorg-query`
-            --             categories = true,
-            --
-            --             -- suggest heading completions from the given file for `{@x|}` where `|` is your cursor
-            --             -- and `x` is an alphanumeric character. `{@name}` expands to `[name]{:$/people:# name}`
-            --             people = {
-            --                 enable = false,
-            --
-            --                 -- path to the file you're like to use with the `{@x` syntax, relative to the
-            --                 -- workspace root, without the `.norg` at the end.
-            --                 -- ie. `folder/people` results in searching `$/folder/people.norg` for headings.
-            --                 -- Note that this will change with your workspace, so it fails silently if the file
-            --                 -- doesn't exist
-            --                 path = "people",
-            --             }
-            --         }
-            --     }
-            -- },
-            -- ["external.query"] = {},
             -- ["external.nabla"] = {
             --     config = {
             --         render_on_enter = true,
@@ -180,13 +149,50 @@ return {
                 }
             }
         end
+
+        -- Switch to the workspace containing the cwd (if any). No-op when Neorg is not loaded yet.
+        local function sync_workspace_with_cwd()
+            if not package.loaded["neorg"] then
+                return
+            end
+            local dirman = require("neorg").modules.get_module("core.dirman")
+            if not dirman then
+                return
+            end
+            local name = match_workspace(vim.fn.getcwd())
+            if name and dirman.get_current_workspace()[1] ~= name then
+                dirman.set_workspace(name)
+            end
+        end
+
+        require("neorg").setup(opts)
+
+        local group = vim.api.nvim_create_augroup("brglng_neorg_workspace", { clear = true })
         vim.api.nvim_create_autocmd("FileType", {
             pattern = "norg",
+            group = group,
             callback = function()
                 vim.opt_local.cursorline = false
                 vim.opt_local.shiftwidth = 2
             end
         })
-        require("neorg").setup(opts)
-    end
+        vim.api.nvim_create_autocmd("SessionLoadPost", {
+            group = group,
+            callback = sync_workspace_with_cwd,
+        })
+        vim.api.nvim_create_autocmd("DirChanged", {
+            group = group,
+            pattern = { "global", "tabpage" },
+            callback = sync_workspace_with_cwd,
+        })
+    end,
+    keys = {
+        {   '<Leader>fo',
+            mode = 'n',
+            function()
+                require("neorg.core").modules.get_module("external.indexer").search()
+            end,
+            desc = 'Indexer Search'
+        }
+    }
 }

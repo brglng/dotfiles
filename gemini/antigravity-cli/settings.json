@@ -1,0 +1,11 @@
+{
+  "queuedMessages": "send-immediately",
+  "trustedWorkspaces": [
+    "/Users/zpan/github/brglng/dotfiles",
+    "/Users/zpan/github/brglng/mynorg"
+  ],
+  "agentMode": "accept-edits",
+  "toolPermission": "always-proceed",
+  "enableTerminalSandbox": false,
+  "allowNonWorkspaceAccess": true
+}

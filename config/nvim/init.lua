@@ -75,6 +75,17 @@ vim.api.nvim_create_autocmd({"FileType"}, {
     pattern = { "markdown" },
     command = "set shiftwidth=2 softtabstop=4 expandtab"
 })
+-- New (empty) cmake files default to shiftwidth=2; existing files keep
+-- whatever the global option or guess-indent decides.
+vim.api.nvim_create_autocmd({"FileType"}, {
+    pattern = { "cmake" },
+    callback = function(args)
+        local lines = vim.api.nvim_buf_get_lines(args.buf, 0, 2, false)
+        if #lines <= 1 and (lines[1] or "") == "" then
+            vim.bo[args.buf].shiftwidth = 2
+        end
+    end
+})
 
 vim.api.nvim_create_autocmd("TextYankPost", {
     pattern = "*",

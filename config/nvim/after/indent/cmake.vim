@@ -2,26 +2,30 @@
 " (runtime/indent/cmake.vim).  This file lives in after/indent/, so it runs
 " right after the stock one and simply overrides 'indentexpr'.
 "
-" Vim-only fallback. Neovim installs the treesitter/Lua indentexpr from the
-" treesitter plugin configuration instead of calling this Vimscript engine.
+" Vim only; Neovim configures cmake indentation on its own.
 if has('nvim')
   finish
 endif
 
 " Extra rules handled here:
 "
-" * Open paren of a command/function/macro call with visible text right after
-"   it and not closed on the same line -> following lines hang-align to the
-"   column just right of the '('.
+" * Lines inside an open call (and standalone ')' lines closing one) are
+"   claimed by brglng#cmake_indent#Get() (autoload/brglng/cmake_indent.vim,
+"   full rule list there):
+"     - '(' at end of line, or an object command (target_*, add_library,
+"       ...) followed by `obj` / `obj KEYWORD` -> opener indent +
+"       'shiftwidth', ')' back at the opener indent;
+"     - other text after '(' -> hang-align to the column right after '(';
+"     - further argument lines copy the previous sibling's indent;
+"     - ALL-CAPS keyword lines open sections (values one 'shiftwidth'
+"       deeper, or aligned to the first value of `KW value`).
 "
-"       foo(bar
-"           baz)
+"       target_link_libraries(a     install(TARGETS foo
+"         PUBLIC                            DESTINATION bin)
+"           b
+"       )
 "
-" * Open paren with nothing (but whitespace) after it -> next line uses the
-"   stock/buffer default indent (indent + 'shiftwidth').
-"
-"       foo(
-"         bar
+" * The legacy rules below only run for lines that are not claimed:
 "
 " * A standalone ')' line:
 "     - previous line ends with '('      -> same indent as previous line
@@ -169,6 +173,12 @@ function! s:StatementContext(pnum) abort
         let l:tail += l:full_delta
         let l:l -= 1
         continue
+      elseif l:word !~? s:block_begin_kw && (1 + l:o - l:c + l:tail) < 0
+        " Call that closed inside an outer call further up (nested
+        " argument call): the outer one is the real statement.
+        let l:tail += l:full_delta
+        let l:l -= 1
+        continue
       else
         " Genuine enclosing-statement candidate (plain command or open block).
         let l:res.found = 1
@@ -228,10 +238,12 @@ function! BrglngCMakeIndent(lnum) abort
     return 0
   endif
 
-  " Bracket-driven spans (incl. multi-layer nesting): new engine first.
+  " Lines inside open calls: call-argument rules first.  (The generic
+  " bracket engine brglng#indent_brackets#GetCmakeClaim() is not used here:
+  " it scans with C comment rules and misreads parens inside '#' comments.)
   if !get(g:, 'brglng_disable_custom_indent', 0)
     try
-      let l:claimed = brglng#indent_brackets#GetCmakeClaim(a:lnum)
+      let l:claimed = brglng#cmake_indent#Get(a:lnum)
       if l:claimed >= 0
         return l:claimed
       endif

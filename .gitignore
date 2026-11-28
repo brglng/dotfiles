@@ -31,3 +31,10 @@ doc/tags
 *.log
 history.txt
 history.sqlite3*
+
+# brew-no-sandbox runtime state and locally built reader
+/scripts/.brew-no-sandbox.lock
+/scripts/.brew-no-sandbox.lock.stale.*
+/scripts/.brew-no-sandbox.pending
+/scripts/encrypted_files
+/scripts/encrypted_files.??????

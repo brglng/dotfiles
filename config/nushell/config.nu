@@ -81,7 +81,7 @@ $env.config.hooks.pre_prompt = [{
 $env.config.hooks.pre_execution = [{
     let last_cmd = (commandline)
     if $last_cmd != "" {
-        print -n $"(ansi title)(pwd | str replace $nu.home-dir "~" | path basename)·($last_cmd)(ansi st)"
+        print -n $"(ansi title)(pwd | str replace $nu.home-dir "~" | path basename) · ($last_cmd)(ansi st)"
     } else {
         print -n $"(ansi title)(pwd | str replace $nu.home-dir "~" | path basename)(ansi st)"
     }
@@ -143,7 +143,7 @@ upsert-keybinding {
     name: ide_completion_menu
     modifier: none
     keycode: tab
-    mode: [emacs, vi_normal, vi_inserted helix_normal helix_insert]
+    mode: [emacs, vi_normal, vi_insert helix_normal helix_insert]
     event: {
         until: [
             { send: menu name: ide_completion_menu }
@@ -157,7 +157,7 @@ upsert-keybinding {
     name: move_up
     modifier: control
     keycode: char_p
-    mode: [emacs, vi_normal, vi_inserted helix_normal helix_insert]
+    mode: [emacs, vi_normal, vi_insert helix_normal helix_insert]
     event: {
         until: [
             { send: menuup }
@@ -170,7 +170,7 @@ upsert-keybinding {
     name: move_down
     modifier: control
     keycode: char_n
-    mode: [emacs, vi_normal, vi_inserted helix_normal helix_insert]
+    mode: [emacs, vi_normal, vi_insert helix_normal helix_insert]
     event: {
         until: [
             { send: menudown }
@@ -220,3 +220,10 @@ def 'vpn off' [] {
 }
 
 alias t = /bin/sh -c 'tmux attach || tmux new'
+
+# Workaround for Herdr app that it currently does not support Kitty Graphics for local sessions.
+if (($env.HC_TERMINAL_ID? | is-not-empty) and
+    ($env.SSH_CLIENT? == null) and
+    ($env.SSH_TTY? == null)) {
+    $env.SSH_CLIENT = "127.0.0.1 0 22"
+}

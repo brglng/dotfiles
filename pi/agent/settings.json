@@ -1,9 +1,11 @@
 {
-  "lastChangelogVersion": "1.4.0",
-  "theme": "rose-pine-dawn/rose-pine",
-  "showHardwareCursor": false,
-  "defaultProvider": "openai",
-  "defaultModel": "gpt-6.1-sol",
+  "lastChangelogVersion": "1.6.1",
+  "theme": "rosepine-light/rosepine-dark",
+  "showHardwareCursor": true,
+  "tuiMode": "fullscreen",
+  "fullscreenExitOutput": "resume-hint",
+  "defaultProvider": "poe",
+  "defaultModel": "gpt-6.2-sol-zpan",
   "defaultThinkingLevel": "medium",
   "defaultTools": [
     "+codemode",
@@ -31,7 +33,7 @@
   "subagents": {
     "agentOverrides": {
       "worker": {
-        "model": "openai/gpt-6.1-sol",
+        "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium",
         "tools": [
           "read",
@@ -49,7 +51,7 @@
         ]
       },
       "reviewer": {
-        "model": "openai/gpt-6.1-sol",
+        "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium",
         "tools": [
           "read",
@@ -65,7 +67,7 @@
         ]
       },
       "oracle": {
-        "model": "openai/gpt-6-astra",
+        "model": "openai-codex/gpt-6.2-astra",
         "thinking": "medium",
         "tools": [
           "read",
@@ -140,12 +142,12 @@
     }
   },
   "packages": [
+    "npm:@estebanforge/pi-antigravity-bridge",
+    "npm:pi-devin-local",
     "npm:pi-lens",
     "npm:pi-background-tasks",
-    "npm:pi-web-access",
     "npm:billion-context-pi",
     "npm:@jackice/pi-handoff",
-    "npm:@firstpick/pi-extension-grill-me",
     "npm:@gotgenes/pi-nocd",
     "npm:pi-interactive-shell",
     "npm:@juicesharp/rpiv-ask-user-question",
@@ -158,11 +160,10 @@
     "npm:@ff-labs/pi-fff",
     "npm:@monotykamary/pi-math",
     "npm:pi-cache-optimizer",
-    "npm:@zenobius/pi-rose-pine",
-    "npm:@mohndoe/pi-atlas",
+    "npm:@anishthite/pi-themes",
     "npm:pi-tidy",
-    "npm:@narumitw/pi-usage",
-    "npm:pi-open-tui"
+    "npm:pi-starline",
+    "npm:@andy8647/pi-balance"
   ],
   "hideThinkingBlock": false,
   "retry": {
@@ -178,5 +179,34 @@
   "deviceId": "25649028-18e8-4d39-9c09-62a946abd041",
   "extensions": [
     "~/.hindsight/coding-agents/dist/pi.js"
-  ]
+  ],
+  "tidy": {
+    "style": "rail",
+    "userMessageStyle": "off",
+    "userMessageFill": true,
+    "userMessageAlign": "left",
+    "collapseTurns": "live"
+  },
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.3",
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
+    "{\"source\":\"npm:@gotgenes/pi-nocd\",\"scope\":\"user\"}": "2.0.0",
+    "{\"source\":\"npm:pi-interactive-shell\",\"scope\":\"user\"}": "0.18.0",
+    "{\"source\":\"npm:@furbyhaxx/pi-session-naming\",\"scope\":\"user\"}": "0.2.1",
+    "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.12.0",
+    "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.9",
+    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.16.0",
+    "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.16"
+  },
+  "pi-currency-cost": {
+    "currencies": {
+      "CNY": {
+        "usdRate": 0.15028,
+        "updatedAt": 1795857972374
+      }
+    },
+    "exchangeRateSource": {
+      "type": "frankfurter"
+    }
+  }
 }

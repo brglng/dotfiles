@@ -2,7 +2,7 @@ return {
     "folke/lazydev.nvim",
     dependencies = {
         { "Bilal2453/luvit-meta", lazy = true },
-        { "justinsgithub/wezterm-types", lazy = true },
+        { "justinsgithub/wezterm-types", enabled = false, lazy = true },
         { "LelouchHe/xmake-luals-addon", lazy = true },
     },
     ft = "lua", -- only load on lua files

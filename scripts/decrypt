@@ -1,0 +1,11 @@
+#!/bin/bash
+# Run the sibling decryption script independently of the current directory.
+if ! command -v nvim >/dev/null 2>&1; then
+    printf '%s\n' 'decript: nvim is required in PATH.' >&2
+    exit 127
+fi
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || {
+    printf '%s\n' 'decript: cannot locate script directory.' >&2
+    exit 1
+}
+exec nvim --headless -u NONE -l "$script_dir/decrypt_files.lua" "$@"

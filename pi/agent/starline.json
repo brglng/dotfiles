@@ -1,15 +1,13 @@
 {
+  "editorCursor": "terminal",
   "footerStyle": "pill",
-  "colors": {
-    "gitBranch": "bold purple"
-  },
   "mouse": {
     "transcriptCleanCopy": false
   },
   "colorSources": {
     "editor": "terminal",
     "userMessages": "terminal",
-    "starship": "terminal"
+    "starship": "theme"
   },
   "features": {
     "editor": true,
@@ -26,15 +24,19 @@
   },
   "pill": {
     "segments": [
-      "os",
-      "sessionDuration",
-      "queue",
-      "subagents",
       "cwd",
       "git",
+      "model",
+      "thinking",
+      "queue",
+      "subagents",
       "context",
       "cost",
-      "extensionStatus"
+      "extensionStatus",
+      "sessionDuration"
     ]
+  },
+  "icons": {
+    "mode": "auto"
   }
 }

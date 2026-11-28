@@ -17,6 +17,160 @@ if [[ -z "$brew_bin" ]]; then
     exit 127
 fi
 
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || {
+    error "could not locate the wrapper directory."
+    exit 1
+}
+
+# Build the raw-byte header reader on demand. It must be a locally built
+# program: tools granted transparent decryption never see the header.
+build_encrypted_files_reader() {
+    local source="$script_dir/encrypted_files.c"
+    local temp
+    if [[ -f "$encrypted_files_reader" && -x "$encrypted_files_reader" && ! "$source" -nt "$encrypted_files_reader" ]]; then
+        return 0
+    fi
+    if [[ ! -f "$source" || ! -r "$source" ]]; then
+        error "encrypted-file reader source is missing or unreadable: $source"
+        return 1
+    fi
+    if ! command -v cc >/dev/null 2>&1; then
+        error "building the encrypted-file reader requires cc in PATH."
+        return 1
+    fi
+    if ! temp=$(mktemp "$encrypted_files_reader.XXXXXX"); then
+        error "could not create a temporary file for the encrypted-file reader."
+        return 1
+    fi
+    if ! cc -std=c99 -D_DARWIN_C_SOURCE -O2 -o "$temp" "$source" || ! chmod 755 "$temp" || ! mv -f "$temp" "$encrypted_files_reader"; then
+        rm -f "$temp"
+        error "could not build the encrypted-file reader from $source."
+        return 1
+    fi
+}
+
+# Print, NUL-separated, the out-of-prefix artifact targets of casks whose
+# Caskroom entry changed since the pending marker (installs and upgrades).
+# Targets inside the prefix are already scanned with it.
+cask_artifact_roots() {
+    HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" ruby -- -e '
+require "cask/caskroom"
+marker, prefix = ARGV
+since = File.lstat(marker).ctime
+changed = lambda do |path|
+  File.lstat(path).ctime > since
+rescue SystemCallError
+  false
+end
+Cask::Caskroom.casks.each do |cask|
+  dir = cask.caskroom_path.to_s
+  next unless changed.call(dir) || Dir.children(dir).any? { |child| changed.call(File.join(dir, child)) }
+  cask.artifacts.each do |artifact|
+    next unless artifact.respond_to?(:target)
+    target = artifact.target.to_s
+    next unless target.start_with?("/")
+    next if target == prefix || target.start_with?("#{prefix}/")
+    print target, "\0" if File.exist?(target) || File.symlink?(target)
+  end
+rescue StandardError => e
+  warn "brew-no-sandbox: warning: could not inspect cask #{cask.token}: #{e.message}"
+end
+' -- "$pending_marker" "$1"
+}
+
+# Run only after an actual main brew invocation, never for preparation failures.
+decrypt_brew_files() {
+    local prefix
+    local decrypt_script="$script_dir/decrypt_files.lua"
+    local delay=${BREW_NO_SANDBOX_DECRYPT_DELAY:-2}
+    if ! command -v nvim >/dev/null 2>&1; then
+        error "post-run decryption requires nvim in PATH."
+        return 1
+    fi
+    if [[ ! -f "$decrypt_script" || ! -r "$decrypt_script" ]]; then
+        error "post-run decryption script is missing or unreadable: $decrypt_script"
+        return 1
+    fi
+    if [[ ! "$delay" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+        error "BREW_NO_SANDBOX_DECRYPT_DELAY must be a non-negative number of seconds: $delay"
+        return 1
+    fi
+    if ! build_encrypted_files_reader; then
+        return 1
+    fi
+    if ! prefix=$(HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" --prefix); then
+        error "could not determine Homebrew's installation prefix for post-run decryption."
+        return 1
+    fi
+    # Resolve the root once; the Lua traversal must not follow links below it.
+    if [[ "$prefix" != /* || ! -d "$prefix" ]] || ! prefix=$(cd -- "$prefix" && pwd -P) || [[ "$prefix" == / ]]; then
+        error "invalid Homebrew installation prefix for post-run decryption: $prefix"
+        return 1
+    fi
+    local work
+    if ! work=$(mktemp -d "${TMPDIR:-/tmp}/brew-no-sandbox.XXXXXX"); then
+        error "could not create a temporary directory for post-run decryption."
+        return 1
+    fi
+    # Ctrl-C reaches the children through the terminal's foreground process
+    # group; nvim finishes the current file and exits 130 (a second Ctrl-C
+    # forces it). These traps keep bash alive to release the lock, and unlike
+    # ignored signals they are reset to the default disposition in children.
+    trap 'interrupted_status=130' INT
+    trap 'interrupted_status=143' TERM
+    trap 'interrupted_status=129' HUP
+    local scan_failed=0 decrypt_status=0 roots=("$prefix") root
+    # The encryption software rewrites new files shortly after they are written.
+    sleep "$delay"
+    if [[ "$interrupted_status" -eq 0 ]]; then
+        if cask_artifact_roots "$prefix" > "$work/casks"; then
+            while IFS= read -r -d '' root; do
+                roots+=("$root")
+            done < "$work/casks"
+        else
+            scan_failed=1
+        fi
+    fi
+    if [[ "$interrupted_status" -eq 0 ]]; then
+        # Only files whose ctime is newer than the pending marker were added or
+        # modified since the earliest undecrypted run. Unlike mtime, ctime
+        # cannot be carried over by bottle extraction or copies, and the
+        # encryption's own rewrite updates it too. find does not follow links.
+        find "${roots[@]}" -type f -cnewer "$pending_marker" -print0 | "$encrypted_files_reader" > "$work/files"
+        local pipeline_status=("${PIPESTATUS[@]}")
+        if [[ "${pipeline_status[0]}" -ne 0 || "${pipeline_status[1]}" -ne 0 ]]; then
+            scan_failed=1
+        fi
+    fi
+    # Decrypt whatever was found even if part of the scan failed.
+    if [[ "$interrupted_status" -eq 0 && -s "$work/files" ]]; then
+        nvim --headless -u NONE -l "$decrypt_script" --no-follow-symlinks --files-from "$work/files"
+        decrypt_status=$?
+    fi
+    trap '' INT TERM HUP
+    rm -rf "$work"
+    if [[ "$interrupted_status" -ne 0 || "$decrypt_status" -eq 130 || "$decrypt_status" -eq 143 ]]; then
+        if [[ "$interrupted_status" -eq 0 ]]; then
+            interrupted_status=$decrypt_status
+        fi
+        warning "post-run decryption was interrupted; the next wrapper run decrypts files changed since $pending_marker was created."
+        return 1
+    fi
+    if [[ "$scan_failed" -ne 0 ]]; then
+        error "could not completely scan for encrypted files in: ${roots[*]}"
+    fi
+    if [[ "$decrypt_status" -ne 0 ]]; then
+        error "post-run decryption failed for files under: ${roots[*]}"
+    fi
+    if [[ "$scan_failed" -ne 0 || "$decrypt_status" -ne 0 ]]; then
+        return 1
+    fi
+    # Everything changed since the marker is decrypted; the next run starts anew.
+    if ! rm -f "$pending_marker"; then
+        warning "could not remove decryption marker $pending_marker."
+    fi
+}
+
 # Homebrew accepts these global flags before a command; skip them to keep update
 # operations unpatched (and to avoid auto-update recursion during restoration).
 args=()
@@ -34,58 +188,50 @@ while [[ "$command_index" -lt "${#args[@]}" && "${args[$command_index]}" == -* ]
             ;;
     esac
 done
-if [[ "${args[$command_index]:-}" == update ]]; then
-    "$brew_bin" "$@"
-    exit $?
-fi
-
-if ! brew_repository=$(HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" --repository); then
-    error "could not determine Homebrew's repository."
-    exit 1
-fi
-
-sandbox_source="$brew_repository/Library/Homebrew/sandbox.rb"
-if [[ ! -f "$sandbox_source" || ! -r "$sandbox_source" || ! -w "$sandbox_source" ]]; then
-    error "Homebrew's sandbox source is not a readable, writable file: $sandbox_source"
-    exit 1
-fi
-
-if [[ "$(uname -s)" != Darwin ]] || ! command -v xattr >/dev/null 2>&1; then
-    error "cannot guarantee preservation of Homebrew source ACLs and extended attributes on this platform."
-    exit 1
-fi
-metadata_signature() {
-    local file=$1
-    local ownership_mode
-    local acl
-    local attributes
-    ownership_mode=$(stat -f '%u:%g:%Lp' "$file") || return 1
-    acl=$(ls -lde "$file" | sed '1d') || return 1
-    attributes=$(xattr -lx "$file") || return 1
-    printf '%s\n%s\n%s\n' "$ownership_mode" "$acl" "$attributes"
-}
-source_metadata=$(metadata_signature "$sandbox_source") || {
-    error "could not inspect metadata for $sandbox_source; refusing to patch it."
-    exit 1
-}
-
-# This lock serializes wrapper instances only; direct brew invocations cannot honor it.
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || {
-    error "could not locate the wrapper directory."
-    exit 1
-}
+# Every main invocation, including unpatched update, holds this lock through
+# decryption. Direct brew invocations cannot honor it.
 lock_dir="$script_dir/.brew-no-sandbox.lock"
+# Created before a main brew run unless an unfinished run's marker remains;
+# removed only after files changed since then are all decrypted.
+pending_marker="$script_dir/.brew-no-sandbox.pending"
+encrypted_files_reader="$script_dir/encrypted_files"
+read_lock_owner() {
+    local owner=''
+    if [[ -f "$1/pid" ]]; then
+        IFS= read -r owner < "$1/pid" || true
+    fi
+    printf '%s' "$owner"
+}
 if ! mkdir "$lock_dir" 2>/dev/null; then
-    lock_owner=''
-    if [[ -f "$lock_dir/pid" ]]; then
-        IFS= read -r lock_owner < "$lock_dir/pid" || true
+    lock_owner=$(read_lock_owner "$lock_dir")
+    if [[ ! "$lock_owner" =~ ^[0-9]+$ ]]; then
+        error "unverifiable wrapper lock at $lock_dir (owner PID: ${lock_owner:-unknown}); verify no wrapper is running, then remove that directory manually."
+        exit 1
     fi
-    if [[ "$lock_owner" =~ ^[0-9]+$ ]] && kill -0 "$lock_owner" 2>/dev/null; then
+    # kill -0 also fails for live processes of other users; ps does not.
+    if ps -p "$lock_owner" >/dev/null 2>&1; then
         error "another wrapper is running with PID $lock_owner; lock: $lock_dir"
-    else
-        error "stale or unverifiable wrapper lock at $lock_dir (owner PID: ${lock_owner:-unknown}); verify no wrapper is running, then remove that directory manually."
+        exit 1
     fi
-    exit 1
+    # Renaming is atomic: only one concurrent reclaimer can move the stale lock,
+    # and the moved owner is verified in case it was replaced meanwhile.
+    warning "reclaiming stale wrapper lock $lock_dir from dead PID $lock_owner."
+    stale_lock="$lock_dir.stale.$$"
+    if ! mv "$lock_dir" "$stale_lock" 2>/dev/null; then
+        error "could not reclaim stale wrapper lock $lock_dir."
+        exit 1
+    fi
+    if [[ "$(read_lock_owner "$stale_lock")" != "$lock_owner" ]]; then
+        mv "$stale_lock" "$lock_dir" 2>/dev/null || true
+        error "wrapper lock $lock_dir changed while reclaiming it."
+        exit 1
+    fi
+    rm -f "$stale_lock/pid"
+    rmdir "$stale_lock" 2>/dev/null || warning "could not remove reclaimed lock $stale_lock."
+    if ! mkdir "$lock_dir" 2>/dev/null; then
+        error "another wrapper acquired $lock_dir while reclaiming it."
+        exit 1
+    fi
 fi
 lock_owned=1
 if ! printf '%s\n' "$$" > "$lock_dir/pid"; then
@@ -99,12 +245,29 @@ patched=''
 install_source=''
 restore_temp=''
 patch_installed=0
+main_brew_started=0
+interrupted_status=0
+
+release_lock() {
+    if [[ "${lock_owned:-0}" -ne 1 ]]; then
+        return 0
+    fi
+    rm -f "$lock_dir/pid"
+    if ! rmdir "$lock_dir" 2>/dev/null; then
+        warning "could not remove wrapper lock $lock_dir."
+        return 1
+    fi
+    lock_owned=0
+}
 
 cleanup() {
     local status=$?
     local cleanup_status=0
     local backup_recovery=0
-    trap - EXIT INT TERM HUP
+    trap - EXIT
+    # Restoration and unlocking must always finish; only decryption is
+    # interruptible.
+    trap '' INT TERM HUP
 
     if [[ "$patch_installed" -eq 1 ]]; then
         restore_temp=$(mktemp "$sandbox_source.brew-no-sandbox-restore.XXXXXX") || {
@@ -149,23 +312,93 @@ cleanup() {
     [[ -z "$patched" ]] || rm -f "$patched"
     [[ -z "$install_source" ]] || rm -f "$install_source"
     [[ -z "$restore_temp" ]] || rm -f "$restore_temp"
-    if [[ "${lock_owned:-0}" -eq 1 ]]; then
-        rm -f "$lock_dir/pid"
-        if ! rmdir "$lock_dir" 2>/dev/null; then
-            warning "could not remove wrapper lock $lock_dir."
+    # Restoration is attempted first; retain the lock throughout decryption.
+    if [[ "$main_brew_started" -eq 1 ]]; then
+        if [[ "$interrupted_status" -ne 0 ]]; then
+            warning "brew was interrupted; skipped post-run decryption. The next wrapper run decrypts files changed since $pending_marker was created."
+        elif ! decrypt_brew_files; then
             cleanup_status=1
         fi
     fi
-    if [[ "$status" -eq 0 && "$cleanup_status" -ne 0 ]]; then
+    if ! release_lock; then
+        cleanup_status=1
+    fi
+    if [[ "$interrupted_status" -ne 0 ]]; then
+        status=$interrupted_status
+    elif [[ "$status" -eq 0 && "$cleanup_status" -ne 0 ]]; then
         status=$cleanup_status
     fi
     exit "$status"
 }
 
+interrupt() {
+    interrupted_status=$1
+    exit "$1"
+}
+
 trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-trap 'exit 129' HUP
+trap 'interrupt 130' INT
+trap 'interrupt 143' TERM
+trap 'interrupt 129' HUP
+
+# A brew that handles the signal itself exits with its status instead of being
+# killed, so treat those statuses as interruptions too.
+run_main_brew() {
+    # Never overwrite an existing marker: its ctime is the earliest point whose
+    # changes are not yet decrypted.
+    if [[ -L "$pending_marker" || ( -e "$pending_marker" && ! -f "$pending_marker" ) ]]; then
+        error "decryption marker is not a regular file: $pending_marker"
+        exit 1
+    fi
+    if [[ ! -e "$pending_marker" ]] && ! : > "$pending_marker"; then
+        error "could not create decryption marker $pending_marker."
+        exit 1
+    fi
+    main_brew_started=1
+    "$@"
+    local brew_status=$?
+    case "$brew_status" in
+        129|130|143)
+            interrupted_status=$brew_status
+            ;;
+    esac
+    exit "$brew_status"
+}
+
+# Update remains unpatched, but its post-run writes require the same lock.
+if [[ "${args[$command_index]:-}" == update ]]; then
+    run_main_brew "$brew_bin" "$@"
+fi
+
+if ! brew_repository=$(HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" --repository); then
+    error "could not determine Homebrew's repository."
+    exit 1
+fi
+
+sandbox_source="$brew_repository/Library/Homebrew/sandbox.rb"
+if [[ ! -f "$sandbox_source" || ! -r "$sandbox_source" || ! -w "$sandbox_source" ]]; then
+    error "Homebrew's sandbox source is not a readable, writable file: $sandbox_source"
+    exit 1
+fi
+
+if [[ "$(uname -s)" != Darwin ]] || ! command -v xattr >/dev/null 2>&1; then
+    error "cannot guarantee preservation of Homebrew source ACLs and extended attributes on this platform."
+    exit 1
+fi
+metadata_signature() {
+    local file=$1
+    local ownership_mode
+    local acl
+    local attributes
+    ownership_mode=$(stat -f '%u:%g:%Lp' "$file") || return 1
+    acl=$(ls -lde "$file" | sed '1d') || return 1
+    attributes=$(xattr -lx "$file") || return 1
+    printf '%s\n%s\n%s\n' "$ownership_mode" "$acl" "$attributes"
+}
+source_metadata=$(metadata_signature "$sandbox_source") || {
+    error "could not inspect metadata for $sandbox_source; refusing to patch it."
+    exit 1
+}
 
 if grep -Fq 'brglng/dotfiles: temporary brew sandbox bypass' "$sandbox_source"; then
     error "a temporary sandbox bypass is already present in $sandbox_source; refusing to alter it."
@@ -252,8 +485,4 @@ warning "do not run any other brew commands while this wrapper is active; they c
 
 # Auto-update is disabled for this invocation so brew itself cannot replace the source.
 # Direct brew invocations can still race the compare-then-rename cleanup check.
-if HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" "$@"; then
-    exit 0
-else
-    exit $?
-fi
+run_main_brew env HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" "$@"

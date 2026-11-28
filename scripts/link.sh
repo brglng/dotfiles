@@ -1,5 +1,7 @@
 #!/bin/bash
-set -e
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    set -e
+fi
 
 source "scripts/util.sh"
 
@@ -153,6 +155,21 @@ function link_herdr_tab_labels_plugin() {
     herdr plugin action invoke "$plugin_id.start"
 }
 
+function link_herdr_app() {
+    local app_home="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+    local path
+    for path in keys.json settings.json layouts/brglng.json \
+        themes/rose-pine.json themes/rose-pine-dawn.json \
+        mods/brglng-spaces/main.js mods/brglng-spaces/mod.json \
+        mods/brglng-tabs/main.js mods/brglng-tabs/mod.json \
+        mods/brglng-tabs/cpu.svg mods/brglng-tabs/memory.svg \
+        mods/brglng-prefix/main.js mods/brglng-prefix/mod.json \
+        mods/brglng-system-toast/main.js mods/brglng-system-toast/mod.json; do
+        link "config/herdr-app/$path" "$app_home/$path"
+    done
+    link "config/herdr-core/config.toml" "$HOME/.config/herdr-core/config.toml"
+}
+
 function link_common() {
     # link "config/alacritty/colors"
     link "config/neovide"
@@ -163,12 +180,13 @@ function link_common() {
     link "config/kitty/no-preference-theme.auto.conf"
     link "config/starship.toml"
 
+    link "gemini/antigravity-cli/settings.json"
+    link "pi/agent/antigravity-bridge/config.json"
     link "pi/agent/extensions/pi-auto-review/config.json"
     link "pi/agent/extensions/pi-bailian/config.json"
     link "pi/agent/extensions/pi-custom-providers/poe.json"
     link "pi/agent/extensions/pi-currency-cost/config.json"
     link "pi/agent/extensions/pi-permission-system/config.json"
-    link "pi/agent/extensions/pi-portable-sessions/config.json"
     link "pi/agent/extensions/pi-prompt-emulated-tool-call/config.json"
     link "pi/agent/extensions/pi-sandbox/config.json"
     link "pi/agent/extensions/pi-session-sync/config.json"
@@ -220,11 +238,14 @@ function link_mac() {
     update_nushell_env      "$HOME/Library/Application Support/nushell/env.nu"
     update_nushell_config   "$HOME/Library/Application Support/nushell/config.nu"
     link_common
+    link_herdr_app
 }
 
-case $(uname -s) in
-    Linux) link_linux ;;
-    Darwin) link_mac ;;
-esac
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    case $(uname -s) in
+        Linux) link_linux ;;
+        Darwin) link_mac ;;
+    esac
+fi
 
 # vim: ts=8 sts=4 sw=4 et

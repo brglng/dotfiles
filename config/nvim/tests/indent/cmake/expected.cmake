@@ -1,0 +1,84 @@
+# Comment with (parens and an unclosed paren(
+cmake_minimum_required(VERSION 3.20)
+project(demo LANGUAGES CXX)
+
+target_link_libraries(a PUBLIC
+  b
+  c
+)
+
+target_link_libraries(a
+  PUBLIC
+    b
+  PRIVATE
+    c
+)
+
+target_link_libraries(a
+  PUBLIC b
+         c
+  PRIVATE d
+)
+
+set(srcs
+    main.cpp
+    util.cpp # trailing (comment
+    "quoted ( paren"
+    )
+
+add_library(mylib STATIC
+  lib.cpp
+)
+
+my_func(obj PUBLIC
+        value
+        )
+
+set(
+  x
+  y
+)
+
+foo(a b
+    c
+    d)
+
+install(TARGETS x
+        DESTINATION bin
+        COMPONENT runtime
+        )
+
+list(APPEND x
+     y
+     z)
+
+add_custom_command(OUTPUT out.txt
+                   COMMAND
+                     gen --flag
+                   DEPENDS in.txt
+                   )
+
+target_compile_definitions(a PRIVATE
+  FOO=1
+  $<$<CONFIG:Debug>:DEBUG=1>
+  bar(x y
+      z)
+  qux
+)
+
+function(my_func arg1
+         arg2)
+  message(STATUS "in (func")
+endfunction()
+
+if((A AND B) OR
+   (C AND
+    D))
+  message(STATUS "nested (paren) in if"
+          "next")
+else()
+  target_sources(a PRIVATE
+    x.cpp
+  )
+  set(y 1)
+endif()

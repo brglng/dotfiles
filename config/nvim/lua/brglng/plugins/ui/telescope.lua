@@ -50,7 +50,9 @@ return {
                     prompt_position = "top",
                     width = 0.62,
                     height = 0.62,
-                    preview_width = 0.5
+                    horizontal = {
+                        preview_width = 0.5
+                    },
                 },
                 border = (function()
                     if not vim.g.neovide then
@@ -235,6 +237,7 @@ return {
                     fg = { transform = "emboss", from = "NormalFloat.bg,Normal.bg", amount = 0.03 },
                     bg = { transform = "emboss", from = "NormalFloat.bg,Normal.bg", amount = 0.03 }
                 },
+                TelescopePreviewLine = { link = "CursorLine" }
             }
         else
             brglng.hl.transform_tbl {
@@ -247,7 +250,8 @@ return {
                 TelescopeNormal = { fg = "NormalFloat.fg,Normal.fg", bg = nil },
                 TelescopeResultsBorder = { fg = "FloatBorder.fg", bg = nil, },
                 TelescopePreviewNormal = { fg = "NormalFloat.fg,Normal.fg", bg = nil, },
-                TelescopePreviewBorder = { fg = "FloatBorder.fg", bg = nil }
+                TelescopePreviewBorder = { fg = "FloatBorder.fg", bg = nil },
+                TelescopePreviewLine = { link = "CursorLine" }
             }
         end
     end,
@@ -264,7 +268,6 @@ return {
         { "<Leader>f'", mode = 'n', function() require('telescope.builtin').marks() end, desc = 'Marks' },
         { '<Leader>fm', mode = 'n', function() require('telescope.builtin').man_pages() end, desc = 'Man Pages' },
         { '<Leader>fn', mode = 'n', function() require('telescope').extensions.noice.noice() end, desc = 'Notifications' },
-        { '<Leader>fo', mode = 'n', function() require('telescope.builtin').vim_options() end, desc = 'Vim Options' },
         { '<Leader>fs', mode = 'n', function() require('telescope.builtin').lsp_document_symbols() end, desc = 'LSP Document Symbols' },
         { '<Leader>fr', mode = 'n', function() require('telescope.builtin').resume() end, desc = 'Resume Previous Picker' },
         -- { "<Leader>t", mode = "n",  function() require("telescope").extensions.asynctasks.all() end, desc = "Tasks" },

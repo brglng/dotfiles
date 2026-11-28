@@ -1,0 +1,17 @@
+{
+  "zoom": 1,
+  "sounds": {
+    "enabled": true
+  },
+  "font_ligatures": true,
+  "terminal_line_height": 1,
+  "terminal_cell_width": 1,
+  "terminal_scroll_speed": 1,
+  "minimum_contrast": 1,
+  "telemetry": false,
+  "theme": {
+    "light": "rose-pine-dawn",
+    "dark": "rose-pine"
+  },
+  "font": "JetBrains Noto LXGW TC NF"
+}

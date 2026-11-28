@@ -1,6 +1,6 @@
 {
   "providers": {
-    "openai": {
+    "openai-codex": {
       "compat": {
         "sendSessionAffinityHeaders": true,
         "supportsLongCacheRetention": true
@@ -26,6 +26,12 @@
         },
         "gpt-6.1-sol": {
           "contextWindow": 500000
+        },
+        "gpt-6.2-astra": {
+          "contextWindow": 500000
+        },
+        "gpt-6.2-sol": {
+          "contextWindow": 500000
         }
       }
     },
@@ -35,11 +41,7 @@
         "supportsLongCacheRetention": true
       },
       "modelOverrides": {
-        "deepseek/deepseek-v4.1-flash": {
-          "compat": {
-            "thinkingFormat": "deepseek",
-            "requiresReasoningContentOnAssistantMessages": true
-          },
+        "deepseek/deepseek-v4.1-flash-1017": {
           "contextWindow": 372000
         },
         "openai/gpt-5.6-luna": {
@@ -62,10 +64,29 @@
         },
         "openai/gpt-6.1-sol": {
           "contextWindow": 500000
+        },
+        "openai/gpt-6.2-sol": {
+          "contextWindow": 500000
         }
       }
     },
     "github-copilot": {
+      "compat": {
+        "sendSessionAffinityHeaders": true,
+        "supportsLongCacheRetention": true
+      },
+      "modelOverrides": {
+        "gpt-5.6-luna": { "contextWindow": 372000 },
+        "gpt-5.6-terra": { "contextWindow": 372000 },
+        "gpt-5.6-sol": { "contextWindow": 500000 },
+        "gpt-6-luna": { "contextWindow": 372000 },
+        "gpt-6-terra": { "contextWindow": 372000 },
+        "gpt-6-astra": { "contextWindow": 500000 },
+        "gpt-6.1-sol": { "contextWindow": 500000 },
+        "gpt-6.2-sol": { "contextWindow": 500000 }
+      }
+    },
+    "devin": {
       "compat": {
         "sendSessionAffinityHeaders": true,
         "supportsLongCacheRetention": true
@@ -91,6 +112,36 @@
         },
         "gpt-6.1-sol": {
           "contextWindow": 500000
+        },
+        "gpt-6.2-astra": {
+          "contextWindow": 500000
+        },
+        "gpt-6.2-sol": {
+          "contextWindow": 500000
+        },
+        "claude-sonnet-5.5": {
+          "contextWindow": 372000
+        },
+        "claude-opus-5.5": {
+          "contextWindow": 500000
+        },
+        "claude-fable-5.2": {
+          "contextWindow": 500000
+        },
+        "gemini-4-hydrogen": {
+          "contextWindow": 372000
+        },
+        "gemini-4-argon": {
+          "contextWindow": 500000
+        },
+        "gemini-4-neon": {
+          "contextWindow": 500000
+        },
+        "gemini-4-carbon": {
+          "contextWindow": 500000
+        },
+        "deepseek-v4.1-flash": {
+          "contextWindow": 372000
         }
       }
     },
@@ -101,15 +152,14 @@
       "api": "openai-completions",
       "discoverModels": true,
       "compat": {
-        "sendSessionAffinityHeaders": true,
-        "supportsLongCacheRetention": true
+        "sendSessionAffinityHeaders": false
       },
       "models": [
         {
-          "id": "zpan-gpt-6-astra",
-          "name": "GPT 6 Astra (zpan)",
+          "id": "gpt-6.2-astra-zpan",
+          "name": "GPT 6.2 Astra (zpan)",
           "reasoning": true,
-          "input": ["text"],
+          "input": ["text", "image"],
           "contextWindow": 500000,
           "maxTokens": 128000,
           "thinkingLevelMap": {
@@ -119,13 +169,16 @@
             "high": "high",
             "xhigh": "xhigh",
             "max": "max"
+          },
+          "compat": {
+            "supportsLongCacheRetention": true
           }
         },
         {
-          "id": "zpan-gpt-6.1-sol",
-          "name": "GPT 6.1 Sol (zpan)",
+          "id": "gpt-6.2-sol-zpan",
+          "name": "GPT 6.2 Sol (zpan)",
           "reasoning": true,
-          "input": ["text"],
+          "input": ["text", "image"],
           "contextWindow": 500000,
           "maxTokens": 128000,
           "thinkingLevelMap": {
@@ -135,50 +188,86 @@
             "high": "high",
             "xhigh": "xhigh",
             "max": "max"
+          },
+          "compat": {
+            "supportsLongCacheRetention": true
           }
         },
         {
-          "id": "zpan-gpt-6-luna",
-          "name": "GPT 6 Luna (zpan)",
-          "reasoning": true,
-          "input": ["text"],
-          "contextWindow": 372000,
-          "maxTokens": 128000,
-          "thinkingLevelMap": {
-            "minimal": "none",
-            "low": "low",
-            "medium": "medium",
-            "high": "high",
-            "xhigh": "xhigh",
-            "max": "max"
-          }
-        },
-        {
-          "id": "kimi-k3",
-          "name": "Kimi K3",
+          "id": "claude-sonnet-5.5-zp",
+          "name": "Claude Sonnet 5.5 (zpan)",
           "reasoning": true,
           "input": ["text", "image"],
           "contextWindow": 372000,
           "maxTokens": 128000,
           "thinkingLevelMap": {
-            "minimal": null,
+            "minimal": "none",
             "low": "low",
-            "medium": null,
+            "medium": "medium",
             "high": "high",
-            "xhigh": null,
+            "xhigh": "xhigh",
             "max": "max"
+          },
+          "compat": {
+            "supportsLongCacheRetention": false,
+            "promptCacheKeyMode": "disabled",
+            "forceAdaptiveThinking": true,
+            "cacheControlFormat": "anthropic"
           }
         },
         {
-          "id": "deepseek-v4.1-flash",
+          "id": "claude-opus-5.5-zpan",
+          "name": "Claude Opus 5.5 (zpan)",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "contextWindow": 500000,
+          "maxTokens": 128000,
+          "thinkingLevelMap": {
+            "minimal": "none",
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": "xhigh",
+            "max": "max"
+          },
+          "compat": {
+            "supportsLongCacheRetention": false,
+            "promptCacheKeyMode": "disabled",
+            "forceAdaptiveThinking": true,
+            "cacheControlFormat": "anthropic"
+          }
+        },
+        {
+          "id": "claude-fable-5.2-zp",
+          "name": "Claude Fable 5.2 (zpan)",
+          "reasoning": true,
+          "input": ["text", "image"],
+          "contextWindow": 500000,
+          "maxTokens": 128000,
+          "thinkingLevelMap": {
+            "minimal": "none",
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": "xhigh",
+            "max": "max"
+          },
+          "compat": {
+            "supportsLongCacheRetention": false,
+            "promptCacheKeyMode": "disabled",
+            "forceAdaptiveThinking": true,
+            "cacheControlFormat": "anthropic"
+          }
+        },
+        {
+          "id": "deepseek-v4.1-flash-1017",
           "name": "DeepSeek v4.1 Flash",
           "reasoning": true,
-          "input": ["text"],
+          "input": ["text", "image"],
           "contextWindow": 372000,
           "maxTokens": 128000,
           "compat": {
-            "thinkingFormat": "deepseek",
-            "requiresReasoningContentOnAssistantMessages": true
+            "supportsLongCacheRetention": true
           },
           "thinkingLevelMap": {
             "minimal": null,
@@ -193,13 +282,15 @@
     },
     "loostone": {
       "name": "Loostone",
-      "baseUrl": "http://192.168.5.46:18000/v1",
+      "baseUrl": "http://192.168.5.46:3000/v1",
       "apiKey": "$LOOSTONE_API_KEY",
       "api": "openai-completions",
       "models": [
         {
           "id": "deepseek-v4.1-flash-1017",
           "name": "DeepSeek V4.1 Flash 1017",
+          "baseUrl": "http://192.168.5.46:3000",
+          "api": "anthropic-messages",
           "input": ["text", "image"],
           "contextWindow": 372000,
           "maxTokens": 128000,
@@ -208,9 +299,7 @@
           },
           "compat": {
             "sendSessionAffinityHeaders": true,
-            "supportsLongCacheRetention": true,
-            "requiresReasoningContentOnAssistantMessages": true,
-            "thinkingFormat": "deepseek"
+            "supportsLongCacheRetention": true
           },
           "cost": {
             "input": 2,
@@ -236,26 +325,9 @@
             "cacheRead": 0.015,
             "cacheWrite": 0.1875
           }
-        },
-        {
-          "id": "gpt-6.1-sol",
-          "name": "GPT 6.1 Sol",
-          "api": "openai-responses",
-          "input": ["text", "image"],
-          "contextWindow": 500000,
-          "maxTokens": 128000,
-          "compat": {
-            "sendSessionAffinityHeaders": true,
-            "supportsLongCacheRetention": true
-          },
-          "cost": {
-            "input": 10,
-            "output": 50,
-            "cacheRead": 0,
-            "cacheWrite": 10
-          }
         }
-      ]
+      ],
+      "currency": "CNY"
     }
   }
 }
