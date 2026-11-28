@@ -7,5 +7,6 @@
   "agentMode": "accept-edits",
   "toolPermission": "always-proceed",
   "enableTerminalSandbox": false,
-  "allowNonWorkspaceAccess": true
+  "allowNonWorkspaceAccess": true,
+  "disableSlashCommands": true
 }

@@ -147,6 +147,7 @@
     "npm:pi-lens",
     "npm:pi-background-tasks",
     "npm:billion-context-pi",
+    "npm:@firstpick/pi-extension-grill-me",
     "npm:@jackice/pi-handoff",
     "npm:@gotgenes/pi-nocd",
     "npm:pi-interactive-shell",
@@ -202,7 +203,7 @@
     "currencies": {
       "CNY": {
         "usdRate": 0.15028,
-        "updatedAt": 1795857972374
+        "updatedAt": 1795872295070
       }
     },
     "exchangeRateSource": {
