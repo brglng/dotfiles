@@ -110,22 +110,22 @@
         "gpt-6-astra": {
           "contextWindow": 500000
         },
-        "gpt-6.1-sol": {
+        "gpt-6-1-sol": {
           "contextWindow": 500000
         },
-        "gpt-6.2-astra": {
+        "gpt-6-2-astra": {
           "contextWindow": 500000
         },
-        "gpt-6.2-sol": {
+        "gpt-6-2-sol": {
           "contextWindow": 500000
         },
-        "claude-sonnet-5.5": {
+        "claude-sonnet-5-5": {
           "contextWindow": 372000
         },
-        "claude-opus-5.5": {
+        "claude-opus-5-5": {
           "contextWindow": 500000
         },
-        "claude-fable-5.2": {
+        "claude-fable-5-2": {
           "contextWindow": 500000
         },
         "gemini-4-hydrogen": {
@@ -140,7 +140,7 @@
         "gemini-4-carbon": {
           "contextWindow": 500000
         },
-        "deepseek-v4.1-flash": {
+        "deepseek-v4-1-flash": {
           "contextWindow": 372000
         }
       }

@@ -1,40 +1,39 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { appHome, checking, closeOverlay, exec, home, props, run, theme, window } from "herdr";
+import { checking, closeOverlay, layout, props, run, theme, window } from "herdr";
 
 const DOT = { error: "blocked", warning: "working", success: "done", info: "accent" };
-const POST_TIMEOUT = 2500;
+const DISPATCH = "brglng-tabs.system-toast/";
+const MIN_SYSTEM_TIMEOUT = 3500; // Helper deadline (2500 ms) plus 1 s.
+
+function hasDispatcher(node) {
+  if (!node || node.hidden) return false;
+  if (node.content?.mod === "brglng-tabs") return true;
+  if (node.type === "stack") {
+    const visible = node.children?.filter(child => !child.hidden);
+    return hasDispatcher(visible?.find(child => child.id === node.active) ?? visible?.[0]);
+  }
+  return node.children?.some(hasDispatcher) ?? false;
+}
 
 export default class SystemToast extends View {
-  init(p, cx) {
-    // Herdr owns the expiry timer. Leave short toasts in-app rather than
-    // risking that the view disappears before it can show a fallback.
-    if (checking() || window()?.platform !== "macos" || p.timeout < POST_TIMEOUT + 1000) return;
-    this.pending = true;
-    cx.spawn(async (cx) => {
-      try {
-        const helper = home() + "/Applications/Herdr Notifications.app/Contents/MacOS/HerdrNotifications";
-        const payload = JSON.stringify({
-          title: p.title ?? "Herdr",
-          body: p.body ?? "",
-          action: p.action,
-          appHome: appHome(),
-        });
-        const result = await exec(helper, ["--post", payload], { timeout: POST_TIMEOUT });
-        if (result.code === 0 && result.stdout.trim() === "accepted") {
-          closeOverlay(p.overlay);
-          return;
-        }
-      } catch {
-        // Missing helper, launch error or deadline. Do not retry an uncertain post.
-      }
-      this.pending = false;
-      cx.notify();
-    });
+  init() {
+    if (checking()) return;
+    // Herdr supplies overlay data through its host API, not View.init props.
+    const { overlay, ...notification } = props() ?? {};
+    if (!overlay || typeof notification.title !== "string" || notification.brglngInApp === true
+      || notification.timeout < MIN_SYSTEM_TIMEOUT || window()?.platform !== "macos"
+      || !hasDispatcher(layout())) return;
+    // run() queues without a reply. Stock Herdr reports an undeliverable command
+    // with a toast titled "<command> failed"; don't dispatch that error again.
+    if (notification.title.startsWith(DISPATCH) && notification.title.endsWith(" failed")) return;
+    run(DISPATCH + encodeURIComponent(JSON.stringify(notification)));
+    // An empty view still has a native toast frame. Don't leave it open while
+    // the helper runs, and don't start work owned by this short-lived view.
+    closeOverlay(overlay);
   }
 
   render() {
-    if (this.pending) return div().size_full();
     const p = props() ?? {};
     const t = theme();
     const body = p.body ?? "";

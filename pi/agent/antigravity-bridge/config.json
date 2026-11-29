@@ -8,7 +8,7 @@
   "defaultThinking": "medium",
   "askTool": true,
   "webTools": true,
-  "bridgeTools": "all",
+  "bridgeTools": "codemode",
   "digest": true,
   "systemPrompt": true,
   "inactivityTimeoutMin": 5,

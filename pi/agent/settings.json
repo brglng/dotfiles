@@ -143,7 +143,7 @@
   },
   "packages": [
     "npm:@estebanforge/pi-antigravity-bridge",
-    "npm:pi-devin-local",
+    "npm:@buyong/pi-devin",
     "npm:pi-lens",
     "npm:pi-background-tasks",
     "npm:billion-context-pi",
@@ -164,7 +164,7 @@
     "npm:@anishthite/pi-themes",
     "npm:pi-tidy",
     "npm:pi-starline",
-    "npm:@andy8647/pi-balance"
+    "npm:@narumitw/pi-usage"
   ],
   "hideThinkingBlock": false,
   "retry": {
@@ -183,10 +183,10 @@
   ],
   "tidy": {
     "style": "rail",
-    "userMessageStyle": "off",
+    "userMessageStyle": "rail",
     "userMessageFill": true,
     "userMessageAlign": "left",
-    "collapseTurns": "live"
+    "collapseTurns": "afterRun"
   },
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.3",
@@ -197,13 +197,14 @@
     "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.12.0",
     "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.9",
     "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.16.1",
-    "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.16"
+    "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.17",
+    "{\"source\":\"npm:@narumitw/pi-usage\",\"scope\":\"user\"}": "0.70.4"
   },
   "pi-currency-cost": {
     "currencies": {
       "CNY": {
         "usdRate": 0.15028,
-        "updatedAt": 1795876903749
+        "updatedAt": 1795963017573
       }
     },
     "exchangeRateSource": {

@@ -2,10 +2,38 @@
 // Dotfiles changes: square, gapless tabs, wider titles, stable close-button space, workspace and host status.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, machines, agents, keys, run, openOverlay, theme, window, shared, layout, exec, checking, focused, terminals, setWindowTitle } from "herdr";
+import { spaces, panes, machines, agents, keys, run, openOverlay, theme, window, shared, layout, exec, checking, focused, terminals, setWindowTitle, nextCommand, notify, home, appHome } from "herdr";
 
 const unavailable = "—";
 const autoNamesKey = "auto-tab-names";
+const systemToastCommand = "system-toast/"; // Sent by brglng-system-toast.
+
+async function postSystemToast(encoded) {
+  /** @type {Parameters<typeof notify>[0] & { brglngInApp?: boolean }} */
+  let notification;
+  try {
+    notification = JSON.parse(decodeURIComponent(encoded));
+  } catch {
+    return;
+  }
+  if (typeof notification?.title !== "string" || notification.brglngInApp === true) return;
+  try {
+    const helper = home() + "/Applications/Herdr Notifications.app/Contents/MacOS/HerdrNotifications";
+    const payload = JSON.stringify({
+      title: notification.title,
+      body: notification.body ?? "",
+      action: notification.action,
+      appHome: appHome(),
+    });
+    const result = await exec(helper, ["--post", payload], { timeout: 2500 });
+    if (result.code === 0 && result.stdout.trim() === "accepted") return;
+  } catch {
+    // Missing helper, launch error or deadline. Do not retry an uncertain post.
+  }
+  // The host passes the marker through as a view prop; the fallback won't repost.
+  notification.brglngInApp = true;
+  notify(notification);
+}
 
 function panesByTab() {
   const groups = new Map();
@@ -140,6 +168,20 @@ export default class Tabs extends View {
     this.titleCandidates = new Map();
     this.titleRequests = new Map();
     if (!checking()) {
+      cx.spawn(async cx => {
+        for (;;) {
+          let command;
+          try {
+            command = await nextCommand();
+          } catch {
+            return; // The command channel closed.
+          }
+          if (command.startsWith(systemToastCommand) && window()?.platform === "macos") {
+            // Keep receiving even if one helper invocation is slow.
+            cx.spawn(() => postSystemToast(command.slice(systemToastCommand.length)));
+          }
+        }
+      });
       cx.spawn(async cx => {
         this.hostname = (await readLocal("/bin/hostname", [], 1500)).trim();
         cx.notify();

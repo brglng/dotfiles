@@ -168,6 +168,9 @@ function link_herdr_app() {
         link "config/herdr-app/$path" "$app_home/$path"
     done
     link "config/herdr-core/config.toml" "$HOME/.config/herdr-core/config.toml"
+    if [[ ! -x "$HOME/Applications/Herdr Notifications.app/Contents/MacOS/HerdrNotifications" ]]; then
+        log_warn "Herdr system toasts need the local helper. Run: bash config/herdr-app/mods/brglng-system-toast/install.sh"
+    fi
 }
 
 function link_common() {

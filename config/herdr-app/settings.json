@@ -13,5 +13,7 @@
     "light": "rose-pine-dawn",
     "dark": "rose-pine"
   },
-  "font": "JetBrains Noto LXGW TC NF"
+  "font": "JetBrains Noto LXGW TC NF",
+  "font_weight": 400,
+  "font_size": 14
 }

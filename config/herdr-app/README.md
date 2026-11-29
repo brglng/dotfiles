@@ -201,15 +201,22 @@ Ctrl+Y/Ctrl+E scroll one line without changing the selection. Try `V` then
 clipboard stays unchanged.
 
 The terminal area has a 3 px left inset and extends to the top edge
-without a title bar or pane headers. Native macOS traffic lights sit at
+without an OS title bar. Native macOS traffic lights sit at
 `[12, 16]` in the upper-left sidebar brand row. The shipped workspace chrome
 already leaves that 76 px rail row empty on macOS, so no brand overlaps them.
 Drag the top of the sidebar to move the window. Rosé Pine/Dawn follow system
 appearance; Kitty graphics are built in.
 
-Panes have no outlines. A 1 px gap exposes the tab block's border-colored
-background between split panes. In `layouts/brglng.json`,
-`content.pane.veil` is set to `0` so inactive panes do not fade.
+Split tabs use the shipped pane headers and a square 1 px accent border
+around the focused pane, using the shipped `accent` color. Inactive panes
+reserve the same 1 px with a background-colored border so focus changes do
+not resize terminal content. A fixed 1 px divider uses the shipped `border`
+color regardless of focus. The tab has no outer padding; terminal content
+has 3 px of horizontal padding and no vertical padding in both split and
+single-pane tabs. Split panes use a 0.001 px radius to stay visually square while disabling Herdr’s
+alternate-screen edge color extension. The padding uses the terminal
+background. Single-pane tabs have no pane header or outline. Inactive panes
+do not fade.
 The OS window title follows the TUI format `hostname · workspace · terminal_title`.
 It uses the Mac's hostname, the active space, and the focused terminal's live
 title. Missing parts are omitted. The title bar stays hidden and tab names
