@@ -186,7 +186,8 @@
     "userMessageStyle": "rail",
     "userMessageFill": true,
     "userMessageAlign": "left",
-    "collapseTurns": "afterRun"
+    "collapseTurns": "afterRun",
+    "groupOpen": true
   },
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.3",
@@ -204,7 +205,7 @@
     "currencies": {
       "CNY": {
         "usdRate": 0.15028,
-        "updatedAt": 1795963017573
+        "updatedAt": 1795970852685
       }
     },
     "exchangeRateSource": {
