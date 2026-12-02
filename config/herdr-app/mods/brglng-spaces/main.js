@@ -17,7 +17,7 @@ function find(node, id) {
 }
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? Infinity;
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -28,7 +28,7 @@ function place(s, ps) {
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
 const RAIL_CELL = 32;
 const BRANCH_GAP = 5;
-const railCell = (el) => h_flex().flex_none().justify_center().child(el);
+const railCell = (el) => h_flex().w_full().flex_none().justify_center().child(el);
 const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 // A repo's name from its git folder: the folder holding .git, a bare repo's own
@@ -84,11 +84,11 @@ function iconInk(chrome) {
 
 const PROGRAM_ICON_SIZE = 16;
 
-function programIcon(program, t) {
-  const path = program.icon ?? "mods/workspace-chrome/terminal.svg";
-  if (program.icon && !program.tint) return image(path).size(PROGRAM_ICON_SIZE).flex_none();
-  const color = program.key === "pi" ? t.foreground : iconInk(t.chrome);
-  return svg(path).size(PROGRAM_ICON_SIZE).flex_none().text_color(color);
+function programIcon(program, t, size = PROGRAM_ICON_SIZE) {
+  const path = program?.icon ?? "mods/workspace-chrome/terminal.svg";
+  if (program?.icon && !program.tint) return image(path).size(size).flex_none();
+  const color = program?.key === "pi" ? t.foreground : iconInk(t.chrome);
+  return svg(path).size(size).flex_none().text_color(color);
 }
 
 // Save enough room for some suffix, not a bare ellipsis. Spread works on
@@ -208,7 +208,9 @@ export default class Spaces extends View {
     for (const p of ps) {
       if (!p.terminal || !spaceOf[p.tab]) continue;
       busy[p.pane] = p.status === "working" || !(p.program?.shell || p.program?.agent);
-      if (this.busy[p.pane] && !busy[p.pane]) this.sameRepo(at[spaceOf[p.tab].id], keys).forEach((k) => due.add(k));
+      if (this.busy[p.pane] && !busy[p.pane]) {
+        for (const k of this.sameRepo(at[spaceOf[p.tab].id], keys)) due.add(k);
+      }
     }
     this.busy = busy;
     for (const m of machines()) {
@@ -245,7 +247,8 @@ export default class Spaces extends View {
   reconnect(machine, cx) {
     const name = machine.name;
     if (this.reconnecting[name]?.busy) return;
-    const state = this.reconnecting[name] ??= { machine, removed: false };
+    this.reconnecting[name] ??= { machine, removed: false };
+    const state = this.reconnecting[name];
     state.busy = true;
     state.error = null;
     localStorage.setItem("machines.reconnecting", JSON.stringify(this.reconnecting));
@@ -318,10 +321,12 @@ export default class Spaces extends View {
       );
       if (r.code !== 0 || common.code !== 0) {
         // Only git's own "no" is remembered as no repo; anything else is asked again.
-        if (!/not a git repository/i.test(r.code !== 0 ? r.stderr : common.stderr)) {
+        if (/not a git repository/i.test(r.code !== 0 ? r.stderr : common.stderr)) {
+          this.git[key] = null;
+        } else {
           this.unsure.add(key);
           this.git[key] ??= null;
-        } else this.git[key] = null;
+        }
         return;
       }
       // The repo's own .git folder names it; a worktree's top differs from it.
@@ -377,7 +382,11 @@ export default class Spaces extends View {
   // Spaces in order, each worktree space moved under its main checkout's.
   ordered() {
     const sp = spaces(), ps = panes();
-    const ready = (w) => this.shown.has(w.id) || where(w, ps) in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
+    const ready = (w) => {
+      if (where(w, ps) in this.git) return true;
+      this.born[w.id] ??= Date.now();
+      return Date.now() - this.born[w.id] > 1500;
+    };
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     const panesByTab = new Map();
     for (const p of ps) {
@@ -398,7 +407,7 @@ export default class Spaces extends View {
       if (!r.g || r.g.linked || placed.has(r.g.repo)) continue;
       placed.add(r.g.repo);
       const kids = list.filter((k) => nested(k) && k.g.repo === r.g.repo);
-      kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));
+      for (const [n, k] of kids.entries()) out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" });
     }
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
@@ -453,8 +462,11 @@ export default class Spaces extends View {
       const folded = this.folded.has(m);
       const icon = svg(`mods/workspace-chrome/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
       const badge = div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.chrome).bg(connected ? t.ansi2 : t.dim);
+      const machineStatus = connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ");
+      let tooltip = m ? `${m} · ${machineStatus}` : "This computer";
+      if (login) tooltip = `${m} needs a login: run ${login}. Click for Copy.`;
       const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
-        .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().rounded(6).tooltip(login ? `${m} needs a login: run ${login}. Click for Copy.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
+        .when(collapsed, el => el.mt(4).w_full().justify_center().tooltip(tooltip))
         .cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => {
           if (collapsed && login) { run("app.settings", { section: "machines" }); return; }
@@ -481,10 +493,11 @@ export default class Spaces extends View {
             .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
           .child(div().size(6).rounded(3).flex_none().bg(connected ? t.ansi2 : t.dim))
           .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
-      const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
+      const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center()
+        .when(!collapsed, el => el.rounded(7))
         .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
         .on_click(() => run("space.new", { machine: m ?? "" }))
-        .when(collapsed, el => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
+        .when(collapsed, el => el.w(RAIL_CELL).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
           .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
             .child(svg("mods/workspace-chrome/plus.svg").size(10))))
         .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
@@ -498,7 +511,11 @@ export default class Spaces extends View {
             .text_size(11).text_color(t.foreground).bg(t.raised).cursor_pointer().hover(s => s.bg(t.hover))
             .on_click((_e, cx) => { cx.stop_propagation(); cx.write_to_clipboard(login); this.copiedLogin = login; cx.notify(); })
             .child(this.copiedLogin === login ? "Copied" : "Copy")))] : [];
-      const items = [cell(head), ...guidance, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : cell(empty)])];
+      const items = [head, ...guidance];
+      if (!folded) {
+        if (mine.length) items.push(...mine.map(draw));
+        else items.push(loading(m) ? loadingRow(m) : cell(empty));
+      }
       const first = folded ? -1 : mine.findIndex(r => r.w.active);
       if (first >= 0) this.activeAt = before + 1 + guidance.length + first;
       before += items.length;
@@ -597,27 +614,31 @@ export default class Spaces extends View {
       );
   }
 
-  compact({ w, i, program }, t) {
-    return railCell(h_flex()
+  compact({ w, i, g, program }, t) {
+    const number = String(i + 1);
+    const branch = g ? g.branch ?? "detached" : "";
+    const tracking = [g?.ahead > 0 ? `↑${g.ahead}` : "", g?.behind > 0 ? `↓${g.behind}` : ""].filter(Boolean).join(" ");
+    const tooltip = [w.name, [branch, tracking].filter(Boolean).join(" "), w.status].filter(Boolean).join(" · ");
+    return v_flex()
       .id(`space-${w.id}`)
-      .relative()
-      .w(RAIL_CELL)
-      .h(26)
-      .rounded(6)
+      .w_full()
+      .h(34)
+      .flex_none()
       .justify_center()
       .items_center()
+      .tooltip(tooltip)
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(v_flex().items_center().text_color(w.active ? t.foreground : t.muted)
-        .when(Boolean(program), el => el.text_size(10).line_height(10).child(programIcon(program, t)))
-        .child(String(i + 1)))
-      .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
+      .child(h_flex().w(36).h(14).flex_none().gap(8).items_center()
+        .child(div().w(14).flex_none().truncate().text_right().text_size(Math.min(10, 22 / number.length)).text_color(w.active ? t.foreground : t.muted).child(number))
+        .child(programIcon(program, t, 14)));
   }
 
   render() {
     const t = theme();
-    const collapsed = narrow();
+    const width = sidebarWidth();
+    const collapsed = width < 160;
     const sp = spaces();
     const ids = new Set(sp.map(p => p.id));
     for (const id of this.widths.keys()) if (!ids.has(id)) this.widths.delete(id);
@@ -633,9 +654,12 @@ export default class Spaces extends View {
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))
-        .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
+        .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().hover(s => s.bg(t.hover).text_color(t.foreground))
+          .when(collapsed, el => el.w_full())
+          .when(!collapsed, el => el.rounded(6))
           .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14))))
-      .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+      .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14)
+        .overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
