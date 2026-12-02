@@ -3,7 +3,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, appHome, readTextFile, checking } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, appHome, readTextFile, checking, updates } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -246,8 +246,25 @@ export default class Agents extends View {
     });
   }
 
+  footer(t) {
+    const collapsed = narrow();
+    // Keep the shipped workspace footer's actions and Settings update badge.
+    const row = (id, iconName, label, color, action) => h_flex().id(id).w_full().h(28).px(8).gap(9).items_center()
+      .when(collapsed, el => el.relative().px(0).justify_center().tooltip(label))
+      .when(!collapsed, el => el.rounded(8))
+      .text_color(color).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
+      .on_click(action).child(svg(`mods/workspace-chrome/${iconName}.svg`).size(14))
+      .when(!collapsed, el => el.child(label));
+    const ready = div().size(6).rounded_full().bg(t.accent);
+    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(collapsed ? 0 : 8).pt(4).pb(8).text_size(13)
+      .child(row("settings", "settings", "Settings", t.muted, () => run("app.settings"))
+        .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
+      .child(row("machine", "plus", "Add machine", t.dim, () => run("mod.open", { name: "machine-add" })));
+  }
+
   render(cx) {
     const t = theme();
+    if (props()?.footer) return this.footer(t);
     if (props()?.sortMenu) return this.sortMenu(t);
     this.defaultSidebar(cx);
     const width = sidebarWidth();
@@ -498,18 +515,19 @@ export default class Agents extends View {
       .when(collapsed, (el) =>
         el.child(
           h_flex()
+            .id("collapse")
+            .w_full()
             .h(28)
+            .flex_none()
             .items_center()
             .justify_center()
-            .child(
-              div()
-                .id("collapse")
-                .text_size(13)
-                .text_color(t.dim)
-                .hover((s) => s.text_color(t.foreground))
-                .on_click(toggleSidebar)
-                .child("»"),
-            ),
+            .text_size(13)
+            .text_color(t.dim)
+            .cursor_pointer()
+            .hover((s) => s.bg(t.hover).text_color(t.foreground))
+            .tooltip("Expand sidebar")
+            .on_click(toggleSidebar)
+            .child("»"),
         ),
       );
   }
