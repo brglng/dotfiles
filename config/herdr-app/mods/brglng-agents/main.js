@@ -198,9 +198,9 @@ export default class Agents extends View {
     const on = k.address === shown;
     return h_flex()
       .id(`sub-${k.address}`)
+      .w_full()
       .pl(39)
       .pr(8)
-      .rounded(8)
       .h(26)
       .flex_none()
       .gap(0)
@@ -251,12 +251,11 @@ export default class Agents extends View {
     // Keep the shipped workspace footer's actions and Settings update badge.
     const row = (id, iconName, label, color, action) => h_flex().id(id).w_full().h(28).px(8).gap(9).items_center()
       .when(collapsed, el => el.relative().px(0).justify_center().tooltip(label))
-      .when(!collapsed, el => el.rounded(8))
       .text_color(color).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
       .on_click(action).child(svg(`mods/workspace-chrome/${iconName}.svg`).size(14))
       .when(!collapsed, el => el.child(label));
     const ready = div().size(6).rounded_full().bg(t.accent);
-    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(collapsed ? 0 : 8).pt(4).pb(8).text_size(13)
+    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).pt(4).pb(8).text_size(13)
       .child(row("settings", "settings", "Settings", t.muted, () => run("app.settings"))
         .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
       .child(row("machine", "plus", "Add machine", t.dim, () => run("mod.open", { name: "machine-add" })));
@@ -403,10 +402,10 @@ export default class Agents extends View {
         .child(svg(`mods/workspace-chrome/${isPinned ? "pin-off" : "pin"}.svg`).size(13));
       return h_flex()
         .id(`ag-${a.address}`)
+        .w_full()
         .px(8)
         .h(30)
         .flex_none()
-        .rounded(8)
         .items_center()
         .gap(9)
         .when(a.focused, (el) => el.bg(t.selected))
@@ -487,7 +486,8 @@ export default class Agents extends View {
       .when(!collapsed, (el) =>
         el.child(
           h_flex()
-            .px(16)
+            .pl(8)
+            .pr(16)
             .h(41)
             .pt(14)
             .pb(5)
@@ -510,8 +510,8 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8)
-        .overflow_y_scrollbar().mode("always").children(rows))
+      .child(v_flex().id("ag-list").flex_1().min_h(0)
+        .overflow_y_scrollbar().mode("hover").children(rows))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
