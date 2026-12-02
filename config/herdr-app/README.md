@@ -121,23 +121,27 @@ scrollback limits of 10,000 lines and 10,000,000 bytes. Prefix then Ctrl+`[` /
 Ctrl+`]` still changes tabs. If you rebind the prefix to `[` itself,
 double-prefix passthrough takes precedence.
 
-The brglng sidebar uses `brglng-spaces`, based on Herdr's shipped Spaces mod.
-It starts as a 76 px numbered rail with program icons and status dots. The
-icon follows the selected pane of each space's active tab and has no tile.
-For split tabs,
-the mod reads this window's saved pane selection about twice a second; if
-there is no usable selection or terminal, it keeps the default row marker.
-Expanded rows show the Git branch (including `main` and `master`) from the
-shipped mod's checkout lookup. As the sidebar narrows, the branch loses its
-leading text first, then disappears before the space name is shortened.
-Prefix then B and Prefix then Ctrl+B both toggle between the rail and the
-previous expanded width (268 px by default). You can also drag the sidebar
-edge to expand it.
+The `brglng` sidebar uses `brglng-spaces` and `brglng-agents`, based on
+Herdr's shipped mods and installed by `scripts/link.sh`. Other layouts keep
+their own mods. The sidebar defaults to 268 px expanded, without replacing a
+saved resize or collapse. Prefix then B and Prefix then Ctrl+B both toggle
+between the rail (76 px on macOS, 44 px elsewhere) and the previous expanded
+width. You can also drag the sidebar edge to resize it.
+
+In the rail, Spaces and Agents show the row number and program icon (or a
+generic terminal glyph). Hover over a row to see its expanded details. Spaces
+centers the pair in each button without dots; Agents shows the status indicator
+to the right of the icon. Spaces follows the selected pane of each space's active tab; for split tabs it reads this
+window's saved pane selection about twice a second. Expanded Spaces rows show
+the Git branch (including `main` and `master`) from the shipped mod's checkout
+lookup. As the sidebar narrows, the branch loses its leading text first, then
+disappears before the space name is shortened. Agents keeps the shipped sort
+options and keyboard navigation order.
 
 The 30 px tab bar sits at the bottom: scrollable square tabs show manual
 names or live terminal titles up to 600 px wide. Tab program icons are 14 px,
-matching the shipped tab bar. Spaces program icons remain 16 px, matching
-the main rows in the Agents panel. Tintable glyphs are
+matching the shipped tab bar. Expanded Spaces and Agents program icons are
+16 px; rail program icons are 14 px. Tintable Spaces and tab glyphs are
 white on dark themes and black on light themes, except Pi, which uses the
 theme foreground. Full-color images keep their original colors. After the
 tabs, computer, branch, and agent counts sit directly left of the text-only
@@ -180,7 +184,7 @@ Herdr started. Unavailable readings show `—`.
 To check the changes without restarting, run the installed executable
 (`/Applications/Herdr.app/Contents/MacOS/Herdr`) with
 `check ~/.config/herdr-app/mods/brglng-prefix`, then repeat for
-`brglng-tabs` and `brglng-spaces`. If an edit through a dotfiles
+`brglng-tabs`, `brglng-spaces`, and `brglng-agents`. If an edit through a dotfiles
 symlink does not hot-reload, use `touch -h` on that mod's installed
 `main.js` link to notify the watcher. On the brglng layout, confirm all
 three readings appear and refresh. In a scratch terminal, confirm a quick

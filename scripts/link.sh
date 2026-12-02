@@ -161,6 +161,7 @@ function link_herdr_app() {
     for path in keys.json settings.json layouts/brglng.json \
         themes/rose-pine.json themes/rose-pine-dawn.json \
         mods/brglng-spaces \
+        mods/brglng-agents/main.js mods/brglng-agents/mod.json \
         mods/brglng-tabs \
         mods/brglng-tabs \
         mods/brglng-prefix \

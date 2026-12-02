@@ -36,7 +36,7 @@
               "id": "agents",
               "type": "block",
               "content": {
-                "mod": "agents"
+                "mod": "brglng-agents"
               },
               "size": {
                 "weight": 1
@@ -60,7 +60,7 @@
         }
       ],
       "size": {
-        "px": 76
+        "px": 268
       },
       "min": 44,
       "max": 480,
