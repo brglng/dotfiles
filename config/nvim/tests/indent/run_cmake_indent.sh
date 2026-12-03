@@ -16,6 +16,10 @@ fixtures="$here/cmake"
 editors=${*:-vim nvim}
 status=0
 
+# A $VIMRUNTIME/$VIM inherited from a Neovim session would point Vim at the
+# Neovim runtime (and vice versa); let each editor find its own.
+unset VIMRUNTIME VIM
+
 run_editor() {
     editor=$1
     out=$2
@@ -44,6 +48,9 @@ for editor in $editors; do
     cp "$fixtures/expected.cmake" "$out/full.cmake"
     cp "$fixtures/custom.input.cmake" "$out/custom.cmake"
     cp "$fixtures/typing_custom.input.cmake" "$out/typing_custom.cmake"
+    cp "$fixtures/control_flow.input.cmake" "$out/control_flow.cmake"
+    cp "$fixtures/bare_keyword.input.cmake" "$out/bare_keyword.cmake"
+    cp "$fixtures/literal.input.cmake" "$out/literal.cmake"
 
     run_editor "$editor" "$out"
 
@@ -53,8 +60,16 @@ for editor in $editors; do
         cat "$out/error.txt"
         failed=1
     fi
-    for check in full:expected custom:custom.expected \
-            typing_custom:typing_custom.expected; do
+    checks="full:expected custom:custom.expected
+        typing_custom:typing_custom.expected
+        control_flow:control_flow.expected
+        bare_keyword:bare_keyword.expected"
+    # Multi-line literals are detected through the treesitter tree, which
+    # only Neovim has.
+    if [ "$editor" = nvim ]; then
+        checks="$checks literal:literal.expected"
+    fi
+    for check in $checks; do
         actual="$out/${check%%:*}.cmake"
         expected="$fixtures/${check#*:}.cmake"
         if diff -u "$expected" "$actual"; then

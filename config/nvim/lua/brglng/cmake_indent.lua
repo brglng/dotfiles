@@ -1,11 +1,27 @@
---- CMake call-argument indent rules for Neovim.
+--- CMake indent rules for Neovim.
 ---
---- M.get(lnum) claims every line that sits inside a still open '(' (plus
---- standalone ')' lines closing one) and returns -1 for everything else, so
---- block keywords and statements between calls fall back to treesitter
---- (see brglng.treesitter_indent).
+--- M.get(lnum) claims call arguments and the block structure (treesitter
+--- parses incomplete blocks, as they exist while typing, as ERROR nodes and
+--- indents them wrongly).  It returns -1, leaving the line to the treesitter
+--- fallback of brglng.treesitter_indent, for lines that start inside a
+--- multi-line quoted argument, bracket argument or bracket comment, and for
+--- end/middle keywords without a matching opener.
 ---
 --- Rules (sw = 'shiftwidth'):
+---
+--- * Lines outside any open '(' follow the block structure.  The previous
+---   statement is the one ending on the last code line above (multiline
+---   calls count from their first line):
+---     - after if/elseif/else/foreach/while/function/macro/block -> its
+---       indent + sw
+---     - after anything else                          -> its indent
+---     - a line starting with endif/endforeach/endwhile/endfunction/
+---       endmacro/endblock/else/elseif (with or without '(') -> indent of the
+---       matching opener (or of the else/elseif line before it)
+---   Command names are case-insensitive.
+---
+--- Lines inside a still open '(' (plus standalone ')' lines closing one)
+--- follow the call-argument rules:
 ---
 --- * Opener style, decided from the call's opener line:
 ---     - nothing after '('                         -> shiftwidth style
@@ -65,8 +81,86 @@ local block_cmd = {
     ['block'] = true,
 }
 
+local block_begin = {
+    ['if'] = true,
+    ['while'] = true,
+    ['foreach'] = true,
+    ['function'] = true,
+    ['macro'] = true,
+    ['block'] = true,
+}
+
+local block_middle = {
+    ['else'] = true,
+    ['elseif'] = true,
+}
+
+local block_end = {
+    ['endif'] = true,
+    ['endwhile'] = true,
+    ['endforeach'] = true,
+    ['endfunction'] = true,
+    ['endmacro'] = true,
+    ['endblock'] = true,
+}
+
 local function getline(lnum)
     return vim.api.nvim_buf_get_lines(0, lnum - 1, lnum, false)[1] or ''
+end
+
+local literal_types = {
+    quoted_argument = true,
+    bracket_argument = true,
+    bracket_comment = true,
+}
+
+-- Syntax tree root of the current buffer for one M.get() call; nil when no
+-- cmake parser is available.
+local tree_root = nil
+
+local function update_tree()
+    tree_root = nil
+    pcall(function()
+        local parser = vim.treesitter.get_parser(0, 'cmake')
+        if parser then
+            tree_root = parser:parse()[1]:root()
+        end
+    end)
+end
+
+--- Quoted argument, bracket argument or bracket comment that line lnum
+--- starts inside of and that begins on an earlier line, or nil.  The line
+--- scanner only understands single-line literals, so this asks the tree.
+local function literal_at(lnum)
+    if not tree_root then
+        return nil
+    end
+    local row = lnum - 1
+    local node = tree_root:descendant_for_range(row, 0, row, 0)
+    while node do
+        local srow, _, erow, ecol = node:range()
+        if literal_types[node:type()] and srow < row
+            and (erow > row or (erow == row and ecol > 0)) then
+            return node
+        end
+        node = node:parent()
+    end
+    return nil
+end
+
+--- Line lnum with the part that continues a multi-line literal blanked
+--- (byte positions are kept), so the scanner sees only code.
+local function code(lnum)
+    local line = getline(lnum)
+    local node = literal_at(lnum)
+    if not node then
+        return line
+    end
+    local _, _, erow, ecol = node:range()
+    if erow > lnum - 1 then
+        return ''
+    end
+    return string.rep(' ', ecol) .. line:sub(ecol + 1)
 end
 
 local function trim(text)
@@ -112,7 +206,7 @@ local function scan(line)
 end
 
 local function words(lnum)
-    local text = scan(getline(lnum))
+    local text = scan(code(lnum))
     return trim(text)
 end
 
@@ -134,7 +228,7 @@ local function find_opener(pnum)
     local pend = 0
     local l = pnum
     while l > 0 and pnum - l < max_walk do
-        local _, parens = scan(getline(l))
+        local _, parens = scan(code(l))
         for k = #parens, 1, -1 do
             if parens[k][1] == ')' then
                 pend = pend + 1
@@ -202,7 +296,7 @@ end
 
 local function context(olnum, ocol)
     local raw = getline(olnum)
-    local text = scan(raw)
+    local text = scan(code(olnum))
     local cmd = text:sub(1, ocol):match('^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*$')
     local rest = trim(text:sub(ocol + 2))
     local plain = cmd ~= nil and not block_cmd[cmd:lower()]
@@ -218,7 +312,7 @@ end
 --- Non-comment lines in (olnum, pnum] that start directly inside the call.
 local function arg_lines(olnum, ocol, pnum)
     local depth = 1
-    local _, oparens = scan(getline(olnum))
+    local _, oparens = scan(code(olnum))
     for _, p in ipairs(oparens) do
         if p[2] > ocol then
             depth = depth + (p[1] == '(' and 1 or -1)
@@ -226,7 +320,7 @@ local function arg_lines(olnum, ocol, pnum)
     end
     local args = {}
     for l = olnum + 1, pnum do
-        local text, parens = scan(getline(l))
+        local text, parens = scan(code(l))
         if depth == 1 and text:find('%S') then
             args[#args + 1] = l
         end
@@ -237,14 +331,101 @@ local function arg_lines(olnum, ocol, pnum)
     return args
 end
 
+--- Lowercased command name at the start of text (comment-stripped and
+--- trimmed) when followed by '(', a blank or the end of text; nil otherwise.
+local function command_name(text)
+    local name, after = text:match('^([%a_][%w_]*)(.?)')
+    if name and (after == '' or after:match('[%s(]')) then
+        return name:lower()
+    end
+    return nil
+end
+
+--- Last line above lnum holding code (not blank, not comment-only), or 0.
+local function prev_code_line(lnum)
+    local l = lnum - 1
+    while l > 0 and lnum - l < max_walk do
+        if words(l) ~= '' then
+            return l
+        end
+        l = l - 1
+    end
+    return 0
+end
+
+--- First line of the statement ending on code line l (l ends outside any
+--- open paren).
+local function statement_start(l)
+    local bal = 0
+    local k = l
+    while k > 1 and l - k < max_walk do
+        local _, parens = scan(code(k))
+        for _, p in ipairs(parens) do
+            bal = bal + (p[1] == ')' and 1 or -1)
+        end
+        if bal <= 0 then
+            return k
+        end
+        k = k - 1
+    end
+    return k
+end
+
+--- Indent of the opener (or else/elseif line) of the block that contains
+--- the statement ending on code line l, pairing end keywords on the way
+--- up; nil when there is none.
+local function block_opener_indent(l)
+    local depth = 0
+    local first = l
+    while l > 0 and first - l < max_walk do
+        local s = statement_start(l)
+        local name = command_name(words(s))
+        if name and block_end[name] then
+            depth = depth + 1
+        elseif name and block_begin[name] then
+            if depth == 0 then
+                return vim.fn.indent(s)
+            end
+            depth = depth - 1
+        elseif name and block_middle[name] and depth == 0 then
+            return vim.fn.indent(s)
+        end
+        l = prev_code_line(s)
+    end
+    return nil
+end
+
+--- Indent of a line that does not sit inside an open paren.
+local function statement_indent(lnum)
+    local last = prev_code_line(lnum)
+    if last == 0 then
+        return 0
+    end
+    local s = statement_start(last)
+    local base = vim.fn.indent(s)
+    local cur = command_name(words(lnum))
+    if cur and (block_end[cur] or block_middle[cur]) then
+        return block_opener_indent(last) or -1
+    end
+    local name = command_name(words(s))
+    if name and (block_begin[name] or block_middle[name]) then
+        return base + vim.fn.shiftwidth()
+    end
+    return base
+end
+
 function M.get(lnum)
+    update_tree()
+    if literal_at(lnum) then
+        return -1
+    end
     local pnum = prevnonblank(lnum - 1)
     if pnum == 0 then
-        return -1
+        return 0
     end
     local olnum, ocol = find_opener(pnum)
     if not olnum then
-        return -1
+        return statement_indent(lnum)
     end
     local ctx = context(olnum, ocol)
     local cur = words(lnum)

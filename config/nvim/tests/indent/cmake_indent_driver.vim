@@ -1,8 +1,8 @@
 " Vim driver for run_cmake_indent.sh (Neovim uses cmake_indent_driver.lua).
 "
 " $CMAKE_INDENT_OUT holds copies of the fixtures (full.cmake, custom.cmake,
-" typing_custom.cmake); each is indented in place and written back for
-" diffing.
+" typing_custom.cmake, control_flow.cmake, bare_keyword.cmake); each is
+" indented in place and written back for diffing.
 
 function! s:Load(file) abort
   execute 'silent edit! ' . fnameescape(a:file)
@@ -32,6 +32,21 @@ function! s:Run() abort
   "    must not reindent it, and the next line copies it.
   call s:Load(l:out . '/typing_custom.cmake')
   call feedkeys("GA\<CR>b\<Esc>", 'tx')
+  silent write
+
+  " 4. Retype the unindented control-flow lines into an empty buffer: block
+  "    bodies indent on <CR>, end/middle commands dedent while typed.
+  call s:Load(l:out . '/control_flow.cmake')
+  let l:lines = getline(1, '$')
+  silent %delete _
+  call feedkeys('i' . join(l:lines, "\<CR>") . "\<Esc>", 'tx')
+  silent write
+
+  " 5. Bare end/middle names (no '(') dedent on their last letter: <Esc>
+  "    right after the name does not reindent.
+  call s:Load(l:out . '/bare_keyword.cmake')
+  call feedkeys("Goendif\<Esc>oEndForEach\<Esc>oif(C)\<CR>y()\<CR>else\<Esc>"
+        \ . "a()\<CR>z()\<CR>endif\<Esc>", 'tx')
   silent write
 
   call writefile([&l:indentexpr, &l:indentkeys], l:out . '/info.txt')

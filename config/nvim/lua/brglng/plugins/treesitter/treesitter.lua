@@ -91,6 +91,16 @@ return {
                             or vim.bo[args.buf].filetype == "cmake") then
                         vim.bo[args.buf].indentexpr =
                             "v:lua.require'brglng.treesitter_indent'.indentexpr()"
+                        if vim.bo[args.buf].filetype == "cmake" then
+                            -- Reindent as soon as a block end/middle command
+                            -- name is typed (any case, '(' not required).
+                            vim.bo[args.buf].indentkeys = table.concat({
+                                "0{", "0}", "0)", "0]", "0#", "!^F", "o", "O",
+                                "=~endif", "=~endforeach", "=~endwhile",
+                                "=~endfunction", "=~endmacro", "=~endblock",
+                                "=~else", "=~elseif",
+                            }, ",")
+                        end
                     end
                 end)
             end,

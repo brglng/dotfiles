@@ -18,6 +18,8 @@
 ;   One @indent.align capture provides both variants: the engine switches
 ;   dynamically based on whether the "(" ends its line ("hanging" branch)
 ;   or has trailing text ("aligned", absolute o_scol + increment).
+; * Lines inside a multi-line quoted argument, bracket argument or bracket
+;   comment keep their indentation (@indent.auto).
 ; * A standalone ")" line: one level less than an ordinary previous line,
 ;   or aligned with the hanging column above -- through ")" @indent.branch
 ;   combined with the aligned command span.
@@ -35,6 +37,12 @@
 ((argument_list) @indent.align
   (#set! "indent.open_delimiter" "(")
   (#set! "indent.close_delimiter" ")"))
+
+[
+  (quoted_argument)
+  (bracket_argument)
+  (bracket_comment)
+] @indent.auto
 
 ; ---- stock rules ----
 [

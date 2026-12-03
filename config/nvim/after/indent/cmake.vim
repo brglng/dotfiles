@@ -37,12 +37,21 @@ endif
 " * After a multiline call/block closes, the next line resumes at the base
 "   indent of the statement that opened it (blocks add one 'shiftwidth' for
 "   their bodies; END/ELSE keywords sit at the block opener's own indent).
+"   END/ELSE keywords are recognized case-insensitively and also without
+"   '(' (as they look while being typed).
+"
+" * 'indentkeys' reindents a line as soon as a block end/middle command name
+"   (endif, else, ...) is typed in any case; '(' is not required.  The stock
+"   ':' and 'e' keys (C labels / C 'else') are dropped.
 "
 " Everything else falls back to the stock CMakeGetIndent() expression.
 
 setlocal indentexpr=BrglngCMakeIndent(v:lnum)
+setlocal indentkeys=0{,0},0),0],0#,!^F,o,O
+setlocal indentkeys+==~endif,=~endforeach,=~endwhile,=~endfunction
+setlocal indentkeys+==~endmacro,=~endblock,=~else,=~elseif
 let b:undo_indent = get(b:, 'undo_indent', '')
-      \ . '| setlocal indentexpr=CMakeGetIndent(v:lnum)'
+      \ . '| setlocal indentexpr=CMakeGetIndent(v:lnum) indentkeys<'
 
 if exists('*BrglngCMakeIndent')
   finish
@@ -124,6 +133,19 @@ function! s:CmdWord(clean) abort
   return ''
 endfunction
 
+" Like s:CmdWord(), but also accepts a lone END/ELSE style word without '('
+" (a block keyword still being typed).
+function! s:BlockWord(clean) abort
+  let l:word = s:CmdWord(a:clean)
+  if l:word ==# ''
+    let l:word = matchstr(a:clean, '^\s*\zs[A-Za-z_][A-Za-z0-9_]*\ze\s*$')
+    if l:word !~? s:block_close_kw
+      return ''
+    endif
+  endif
+  return l:word
+endfunction
+
 " Walk upward from a:pnum (inclusive) and describe the enclosing statement.
 "
 " Returns a dict:
@@ -149,7 +171,7 @@ function! s:StatementContext(pnum) abort
       let l:l -= 1
       continue
     endif
-    let l:word = s:CmdWord(l:clean)
+    let l:word = s:BlockWord(l:clean)
     if l:word !=# ''
       let l:popen = match(l:clean, '(')
       let l:rest = strpart(l:clean, l:popen + 1)
@@ -209,7 +231,7 @@ function! s:BlockBaseAbove(pnum) abort
       let l:l -= 1
       continue
     endif
-    let l:word = s:CmdWord(l:clean)
+    let l:word = s:BlockWord(l:clean)
     if l:word =~? s:block_end_only_kw
       let l:need_begin += 1
     elseif l:word =~? s:block_begin_kw
@@ -300,7 +322,7 @@ function! BrglngCMakeIndent(lnum) abort
     return CMakeGetIndent(a:lnum)
   endif
 
-  let l:cur_word = s:CmdWord(l:cur_clean)
+  let l:cur_word = s:BlockWord(l:cur_clean)
   if l:ctx.found
     if l:ctx.is_block
       let l:end_word = (l:cur_word !=# '' && l:cur_word =~? s:block_close_kw)
