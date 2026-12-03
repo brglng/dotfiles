@@ -371,8 +371,9 @@ export default class Prefix extends View {
           }
         }
       } finally {
-        // Requests run in order: clear only our terminal, after any copy.
+        // Preserve the history selection until any copy has run, then return to the live screen.
         run("terminal.clear_selection", { terminal: this.terminal });
+        run("terminal.scroll", { terminal: this.terminal, to: "bottom" });
       }
       return;
     }
