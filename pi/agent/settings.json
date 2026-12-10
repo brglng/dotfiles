@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.8.0",
   "theme": "rosepine-light/rosepine-dark",
   "showHardwareCursor": true,
   "tuiMode": "fullscreen",
@@ -36,6 +36,7 @@
         "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium",
         "tools": [
+          "codemode",
           "read",
           "grep",
           "find",
@@ -54,6 +55,7 @@
         "model": "openai-codex/gpt-6.2-sol",
         "thinking": "medium",
         "tools": [
+          "codemode",
           "read",
           "grep",
           "find",
@@ -70,6 +72,7 @@
         "model": "openai-codex/gpt-6.2-astra",
         "thinking": "medium",
         "tools": [
+          "codemode",
           "read",
           "grep",
           "find",
@@ -83,6 +86,7 @@
       },
       "delegate": {
         "tools": [
+          "codemode",
           "read",
           "grep",
           "find",
@@ -99,10 +103,9 @@
       },
       "evidence-auditor": {
         "tools": [
+          "codemode",
           "read",
-          "web_search",
-          "fetch_content",
-          "get_search_content",
+          "agy_web_search",
           "source_check",
           "compress",
           "decompress",
@@ -112,11 +115,10 @@
       },
       "researcher": {
         "tools": [
+          "codemode",
           "read",
           "write",
-          "web_search",
-          "fetch_content",
-          "get_search_content",
+          "agy_web_search",
           "source_check",
           "compress",
           "decompress",
@@ -126,6 +128,7 @@
       },
       "scout": {
         "tools": [
+          "codemode",
           "read",
           "grep",
           "find",
@@ -142,10 +145,13 @@
     }
   },
   "packages": [
+    "~/github/brglng/pi-permission-groups",
     "npm:@estebanforge/pi-antigravity-bridge",
     "npm:@buyong/pi-devin",
     "npm:pi-lens",
     "npm:pi-background-tasks",
+    "npm:pi-subagents",
+    "npm:pi-intercom",
     "npm:billion-context-pi",
     "npm:@firstpick/pi-extension-grill-me",
     "npm:@jackice/pi-handoff",
@@ -159,8 +165,8 @@
     "~/github/brglng/pi-session-sync",
     "~/github/brglng/pi-prompt-emulated-tool-call",
     "npm:@ff-labs/pi-fff",
-    "npm:@monotykamary/pi-math",
     "npm:pi-cache-optimizer",
+    "npm:@monotykamary/pi-math",
     "npm:@anishthite/pi-themes",
     "npm:pi-tidy",
     "npm:pi-starline",
@@ -182,34 +188,41 @@
     "~/.hindsight/coding-agents/dist/pi.js"
   ],
   "tidy": {
-    "style": "rail",
-    "userMessageStyle": "rail",
-    "userMessageFill": true,
-    "userMessageAlign": "left",
+    "style": "frame",
+    "userMessageStyle": "frame",
+    "userMessageFill": false,
+    "userMessageAlign": "right",
+    "messageBorderColors": {
+      "assistant": "accent",
+      "user": "text"
+    },
     "collapseTurns": "afterRun",
-    "groupOpen": true
+    "groupOpen": true,
+    "replyMetrics": true
   },
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.3",
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.6.0",
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
     "{\"source\":\"npm:@gotgenes/pi-nocd\",\"scope\":\"user\"}": "2.0.0",
     "{\"source\":\"npm:pi-interactive-shell\",\"scope\":\"user\"}": "0.18.0",
     "{\"source\":\"npm:@furbyhaxx/pi-session-naming\",\"scope\":\"user\"}": "0.2.1",
-    "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.12.0",
-    "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.9",
-    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.16.1",
-    "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.17",
-    "{\"source\":\"npm:@narumitw/pi-usage\",\"scope\":\"user\"}": "0.70.4"
+    "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.14.0",
+    "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.12",
+    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.22.0",
+    "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.19",
+    "{\"source\":\"npm:@narumitw/pi-usage\",\"scope\":\"user\"}": "0.71.1",
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0"
   },
-  "pi-currency-cost": {
+  "currency-cost": {
     "currencies": {
       "CNY": {
-        "usdRate": 0.15028,
-        "updatedAt": 1795970852685
+        "usdRate": 0.14983,
+        "updatedAt": 1796908294829
       }
     },
     "exchangeRateSource": {
       "type": "frankfurter"
     }
-  }
+  },
+  "steeringMode": "all"
 }

@@ -14,5 +14,7 @@
     "tui.altScreen.halfPageUp": ["alt+u"],
     "tui.altScreen.halfPageDown": ["alt+d"],
     "tui.altScreen.lineUp": ["alt+y"],
-    "tui.altScreen.lineDown": ["alt+e"]
+    "tui.altScreen.lineDown": ["alt+e"],
+    "app.interrupt": "ctrl+c",
+    "app.clear": []
 }

@@ -15,5 +15,11 @@
   },
   "font": "JetBrains Noto LXGW TC NF",
   "font_weight": 400,
-  "font_size": 14
+  "font_size": 14,
+  "layouts": {
+    "main": {
+      "pane_gaps": "off",
+      "helpers": "show"
+    }
+  }
 }

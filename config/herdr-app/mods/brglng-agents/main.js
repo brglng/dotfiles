@@ -199,14 +199,15 @@ export default class Agents extends View {
     return h_flex()
       .id(`sub-${k.address}`)
       .w_full()
-      .pl(39)
+      .pl(28)
       .pr(8)
       .h(26)
       .flex_none()
       .gap(0)
       .items_center()
+      .rounded(7)
       .text_size(12.5)
-      .when(on, (el) => el.bg(t.raised))
+      .when(on, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.hover))
       .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
       .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
@@ -248,17 +249,30 @@ export default class Agents extends View {
 
   footer(t) {
     const collapsed = narrow();
-    // Keep the shipped workspace footer's actions and Settings update badge.
-    const row = (id, iconName, label, color, action) => h_flex().id(id).w_full().h(28).px(8).gap(9).items_center()
-      .when(collapsed, el => el.relative().px(0).justify_center().tooltip(label))
-      .text_color(color).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
-      .on_click(action).child(svg(`mods/workspace-chrome/${iconName}.svg`).size(14))
-      .when(!collapsed, el => el.child(label));
-    const ready = div().size(6).rounded_full().bg(t.accent);
-    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).pt(4).pb(8).text_size(13)
-      .child(row("settings", "settings", "Settings", t.muted, () => run("app.settings"))
-        .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)))
-      .child(row("machine", "plus", "Add machine", t.dim, () => run("mod.open", { name: "machine-add" })));
+    // The shipped sheet-side footer: the machine menu and a Settings icon with its update badge.
+    const machine = spaces().find(s => s.active)?.machine ?? null;
+    const label = machine ?? "This computer";
+    const glyph = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+    const openMachines = () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320, props: { menu: "machines" } });
+    const { app, mode } = updates();
+    const badge = Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)));
+    // On the rail, each button's backdrop fills its half of the row.
+    const button = (id, name, tip, action) => h_flex().id(id).flex_none().items_center().justify_center()
+      .when(collapsed, el => el.flex_1().h_full())
+      .when(!collapsed, el => el.size(26).rounded(7))
+      .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(tip)
+      .on_click(action).child(glyph(name, 15));
+    const settings = button("settings", "settings", "Settings", () => run("app.settings"))
+      .relative().when(badge, el => el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)));
+    if (collapsed) return h_flex().size_full().bg(t.chrome).items_center()
+      .child(button("machines", machine ? "server" : "monitor", label, openMachines))
+      .child(settings);
+    return h_flex().size_full().bg(t.chrome).px(8).items_center().justify_between().border_t(1).border_color(t.border)
+      .child(h_flex().id("machines").h(28).min_w(0).px(8).gap(9).items_center().rounded(7)
+        .text_size(12.5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().on_click(openMachines)
+        .child(glyph(machine ? "server" : "monitor", 15))
+        .child(div().min_w(0).truncate().child(label)).child(glyph("chevron-down", 13)))
+      .child(settings);
   }
 
   render(cx) {
@@ -381,7 +395,7 @@ export default class Agents extends View {
             .child(icon(a.program, iconSize, t.foreground) ?? svg("mods/workspace-chrome/terminal.svg").size(iconSize).flex_none().text_color(t.foreground)))
           .child(h_flex().ml(2).size(indicatorSize).flex_none().items_center().justify_center().child(indicator));
       }
-      const pic = icon(a.program, 16, t.foreground);
+      const pic = icon(a.program, 15, t.foreground);
       const idle = a.status === "idle" && !a.focused;
       const pin = div()
         .id(`pin-${a.address}`)
@@ -407,7 +421,8 @@ export default class Agents extends View {
         .h(30)
         .flex_none()
         .items_center()
-        .gap(9)
+        .gap(7)
+        .rounded(7)
         .when(a.focused, (el) => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
@@ -430,7 +445,7 @@ export default class Agents extends View {
         .when(Boolean(machine), el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address, el => el.child(pin))
-        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration(now - when))))
+        .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration(now - when))))
         .child(this.status(t, a, byPriority && !isPinned));
     };
 
@@ -450,74 +465,85 @@ export default class Agents extends View {
       const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
       return h_flex()
         .id(g.id)
+        .mt(4)
         .px(8)
-        .pt(8)
-        .h(30)
+        .h(26)
         .flex_none()
-        .gap(6)
+        .gap(7)
         .items_center()
-        .text_size(11)
-        .font_medium()
+        .rounded(7)
+        .text_size(11.5)
         .cursor_pointer()
-        .hover((s) => s.text_color(t.foreground))
+        .hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => {
           if (open) this.folded.add(g.id);
           else this.folded.delete(g.id);
           cx.notify();
         })
-        .child(div().truncate().text_color(t[g.status] ?? t.dim).child(g.label))
+        .child(div().font_medium().truncate().text_color(t[g.status] ?? t.dim).child(g.label))
         .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
         .child(div().flex_1())
         .when(!open, (el) => el
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
-          .child(svg("mods/workspace-chrome/chevron-right.svg").size(11).flex_none().text_color(t.dim)));
+          .child(svg("mods/workspace-chrome/chevron-right.svg").size(13).flex_none().text_color(t.dim)));
     };
     const rows = collapsed
       ? list.flatMap(withKids)
       : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
 
+    // The shipped sheet-side heading: "Agents 12", and how many need you when grouped by space.
+    const needs = byPriority ? 0 : list.filter(a => a.status === "blocked").length;
     return v_flex()
       .size_full()
       .min_h(0)
       .bg(t.chrome)
-      .border_t(1)
-      .border_color(t.border)
       .text_size(13)
       .when(!collapsed, (el) =>
         el.child(
           h_flex()
-            .pl(8)
-            .pr(16)
-            .h(41)
-            .pt(14)
-            .pb(5)
+            .mx(8)
+            .mt(6)
+            .h(30)
+            .px(8)
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
+            .text_size(11.5)
+            .font_medium()
+            .text_color(t.dim)
+            .child(h_flex().gap(6).items_center().child("Agents")
+              .when(list.length > 0, el => el.child(div().opacity(0.8).child(String(list.length))))
+              .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`))))
             .child(
-              div()
+              h_flex()
                 .id("ag-sort")
-                .text_size(11)
+                .size(26)
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(7)
                 .text_color(t.dim)
-                .hover((s) => s.text_color(t.foreground))
+                .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                .cursor_pointer()
                 .on_click(() => openOverlay({ mod: "brglng-agents", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))
                 .tooltip(`Sort agents: ${sort.label}`)
-                .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)),
+                .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(15)),
             ),
         ),
       )
       .when(list.length === 0 && !collapsed, (el) =>
-        el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
+        el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
+          .tooltip("Older versions and agents inside tmux may not report it.")
+          .child("Agents show up here once they report their status.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0)
+      .child(v_flex().id("ag-list").flex_1().min_h(0).when(!collapsed, el => el.px(8))
         .overflow_y_scrollbar().mode("hover").children(rows))
       .when(collapsed, (el) =>
         el.child(
           h_flex()
             .id("collapse")
             .w_full()
-            .h(28)
+            .h(30)
             .flex_none()
             .items_center()
             .justify_center()

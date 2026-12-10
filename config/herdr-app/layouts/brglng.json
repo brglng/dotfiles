@@ -10,7 +10,10 @@
           "id": "brand",
           "type": "block",
           "content": {
-            "mod": "workspace-chrome"
+            "mod": "brglng-spaces",
+            "props": {
+              "part": "top"
+            }
           },
           "size": {
             "px": 46
@@ -20,6 +23,12 @@
         {
           "id": "sidebar-lists",
           "type": "column",
+          "divider": {
+            "width": 1,
+            "color": "border",
+            "hover": "accent",
+            "active": "accent"
+          },
           "children": [
             {
               "id": "spaces",
@@ -55,7 +64,7 @@
             }
           },
           "size": {
-            "px": 69
+            "px": 32
           }
         }
       ],
@@ -118,8 +127,20 @@
             },
             {
               "id": "panel",
-              "type": "column",
+              "type": "row",
+              "resizable": false,
               "children": [
+                {
+                  "id": "panel-edge",
+                  "type": "column",
+                  "children": [],
+                  "size": {
+                    "px": 1
+                  },
+                  "min": 1,
+                  "max": 1,
+                  "background": "border"
+                },
                 {
                   "id": "panel-body",
                   "type": "stack",
@@ -128,14 +149,20 @@
                       "id": "files",
                       "type": "block",
                       "content": {
-                        "mod": "files"
+                        "mod": "files",
+                        "props": {
+                          "bare": true
+                        }
                       }
                     },
                     {
                       "id": "changes",
                       "type": "block",
                       "content": {
-                        "mod": "changes"
+                        "mod": "changes",
+                        "props": {
+                          "bare": true
+                        }
                       }
                     }
                   ],
@@ -161,7 +188,7 @@
             "mod": "brglng-tabs"
           },
           "size": {
-            "px": 30
+            "px": 32
           },
           "background": "chrome"
         }
@@ -175,8 +202,8 @@
     0
   ],
   "divider": {
-    "width": 1,
-    "color": "border"
+    "width": 0,
+    "color": "#00000000"
   },
   "titlebar": "none",
   "traffic_lights": [

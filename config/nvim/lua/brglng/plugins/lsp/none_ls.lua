@@ -11,7 +11,9 @@ return {
         local null_ls = require("null-ls")
         require("null-ls").setup {
             sources = {
-                null_ls.builtins.diagnostics.cmake_lint,
+                null_ls.builtins.diagnostics.cmake_lint.with {
+                    command = "cmakelint",
+                },
                 null_ls.builtins.formatting.prettierd,
                 null_ls.builtins.formatting.stylua,
             }

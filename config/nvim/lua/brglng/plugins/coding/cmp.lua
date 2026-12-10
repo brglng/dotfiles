@@ -209,6 +209,8 @@ return {
                         cmp.confirm({ behavior = cmp.ConfirmBehavior.Replace, select = false })
                     elseif luasnip.locally_jumpable(1) then
                         luasnip.jump(1)
+                    elseif require("neorg.modules.external.indexer.link").jumpable(1) then
+                        require("neorg.modules.external.indexer.link").jump(1)
                     elseif require("copilot.suggestion").is_visible() then
                         require("copilot.suggestion").accept()
                     -- elseif require("minuet.virtualtext").action.is_visible() then

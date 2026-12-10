@@ -10,6 +10,7 @@ return {
     opts = {
         ensure_installed = {
             "bash",
+            "bibtex",
             "c",
             "cmake",
             "cpp",
@@ -91,7 +92,10 @@ return {
                             or vim.bo[args.buf].filetype == "cmake") then
                         vim.bo[args.buf].indentexpr =
                             "v:lua.require'brglng.treesitter_indent'.indentexpr()"
-                        if vim.bo[args.buf].filetype == "cmake" then
+                        if vim.bo[args.buf].filetype == "c"
+                            or vim.bo[args.buf].filetype == "cpp" then
+                            require("brglng.treesitter_indent").attach_c(args.buf)
+                        elseif vim.bo[args.buf].filetype == "cmake" then
                             -- Reindent as soon as a block end/middle command
                             -- name is typed (any case, '(' not required).
                             vim.bo[args.buf].indentkeys = table.concat({

@@ -43,15 +43,5 @@ return {
                 })
             end
         end
-
-        local kitty = require("image/backends/kitty/helpers")
-        local write_graphics_at = kitty.write_graphics_at
-
-        kitty.write_graphics_at = function(placement, ...)
-            if placement.action == "p" and placement.display_zindex == -1 then
-                placement = vim.tbl_extend("force", placement, { display_zindex = 0 })
-            end
-            return write_graphics_at(placement, ...)
-        end
     end,
 }

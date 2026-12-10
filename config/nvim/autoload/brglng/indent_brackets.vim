@@ -37,14 +37,25 @@ let s:open_of = {
       \}
 
 function! s:NewState() abort
-  return {'cm': 0, 'dq': 0, 'sq': 0}
+  return {'cm': 0, 'dq': 0, 'sq': 0, 'raw': '', 'pp': 0}
+endfunction
+
+function! s:InLiteral(st) abort
+  return a:st.cm || a:st.dq || a:st.sq || !empty(a:st.raw)
 endfunction
 
 " Scan one physical line.  a:st is mutated; a:kinds e.g. ['(', '[', '{'].
 " Returns {'events': [['o'|'c', col, char] ...], 'has_code': 0|1,
-"          'last_code_col': col} -- both ignoring whitespace and content
-" inside strings, character literals and block comments.
-function! s:Scan(text, st, kinds) abort
+"          'last_code_col': col, 'is_preproc': 0|1} -- ignoring whitespace
+" and content inside strings, character literals, block comments, and
+" C/C++ preprocessor directives (including backslash continuations).
+function! s:Scan(text, st, kinds, lang) abort
+  let l:in_lit = s:InLiteral(a:st)
+  if a:lang !=# 'cmake' && (a:st.pp || (!l:in_lit && a:text =~# '^\s*#'))
+    let a:st.pp = a:text =~# '\\\s*$'
+    return {'events': [], 'has_code': 0, 'last_code_col': -1, 'is_preproc': 1}
+  endif
+
   let l:events = []
   let l:n = strlen(a:text)
   let l:i = 0
@@ -53,7 +64,16 @@ function! s:Scan(text, st, kinds) abort
   while l:i < l:n
     let l:ch = a:text[l:i]
 
-    if a:st.cm
+    if !empty(a:st.raw)
+      let l:end_len = strlen(a:st.raw)
+      if strpart(a:text, l:i, l:end_len) ==# a:st.raw
+        let a:st.raw = ''
+        let l:i += l:end_len
+      else
+        let l:i += 1
+      endif
+      continue
+    elseif a:st.cm
       if strpart(a:text, l:i, 2) ==# '*/'
         let a:st.cm = 0
         let l:i += 2
@@ -92,6 +112,15 @@ function! s:Scan(text, st, kinds) abort
     let l:has_code = 1
     let l:last = l:i
 
+    if a:lang ==# 'cpp' && l:ch ==# 'R' && l:i + 1 < l:n && a:text[l:i + 1] ==# '"'
+      let l:m = matchlist(strpart(a:text, l:i), '^R"\([^\s()\\]\{0,16}\)(')
+      if !empty(l:m)
+        let a:st.raw = ')' . l:m[1] . '"'
+        let l:i += strlen(l:m[0])
+        continue
+      endif
+    endif
+
     if l:ch ==# '"'
       let a:st.dq = 1
       let l:i += 1
@@ -115,7 +144,7 @@ function! s:Scan(text, st, kinds) abort
     endif
     let l:i += 1
   endwhile
-  return {'events': l:events, 'has_code': l:has_code, 'last_code_col': l:last}
+  return {'events': l:events, 'has_code': l:has_code, 'last_code_col': l:last, 'is_preproc': 0}
 endfunction
 
 " Turn events into per-kind leftover stacks plus unmatched-close counts.
@@ -205,17 +234,71 @@ function! s:FindContext(scans, floor, pnum) abort
   return {}
 endfunction
 
-" Scan rows floor..hi ascending, returning dict lnum->scan result.
+" Scan rows floor..hi ascending, returning {'scans': dict, 'end_state': st}.
 " States assume clean start at floor (documented heuristic).
-function! s:GatherScans(kinds, floor, hi) abort
+function! s:GatherScans(kinds, floor, hi, lang) abort
   let l:scans = {}
   let st = s:NewState()
   let l = a:floor
   while l <= a:hi
-    let l:scans[l] = s:Scan(getline(l), st, a:kinds)
+    let l:scans[l] = s:Scan(getline(l), st, a:kinds, a:lang)
     let l += 1
   endwhile
-  return l:scans
+  return {'scans': l:scans, 'end_state': st}
+endfunction
+
+function! s:IsLogicalPreproc(lnum) abort
+  let l = a:lnum
+  while l > 1 && getline(l - 1) =~# '\\\s*$'
+    let l -= 1
+  endwhile
+  return getline(l) =~# '^\s*#'
+endfunction
+
+function! s:PrevCodeLine(lnum, scans, floor) abort
+  let l = prevnonblank(a:lnum - 1)
+  while l > 0
+    if has_key(a:scans, l)
+      if !a:scans[l].is_preproc
+        return l
+      endif
+    elseif !s:IsLogicalPreproc(l)
+      return l
+    endif
+    let l = prevnonblank(l - 1)
+  endwhile
+  return 0
+endfunction
+
+function! s:RecordAutoIndent(lnum, lang, ret) abort
+  if a:lang !=# 'cmake' && getline(a:lnum) =~# '^\s*$'
+    let b:brglng_c_auto_indent = {'lnum': a:lnum, 'indent': a:ret, 'manual': 0}
+  endif
+  return a:ret
+endfunction
+
+function! brglng#indent_brackets#OnInsertCharPre() abort
+  if v:char ==# ' ' || v:char ==# "\t"
+    let l:st = get(b:, 'brglng_c_auto_indent', {})
+    if get(l:st, 'lnum', -1) == line('.')
+      let l:st.manual = 1
+      let b:brglng_c_auto_indent = l:st
+    endif
+  endif
+endfunction
+
+function! brglng#indent_brackets#OnInsertLeave() abort
+  if exists('b:brglng_c_auto_indent')
+    unlet b:brglng_c_auto_indent
+  endif
+endfunction
+
+function! brglng#indent_brackets#SetupCIndentAutocmds() abort
+  augroup brglng_c_indent
+    autocmd! * <buffer>
+    autocmd InsertCharPre <buffer> call brglng#indent_brackets#OnInsertCharPre()
+    autocmd InsertLeave <buffer> call brglng#indent_brackets#OnInsertLeave()
+  augroup END
 endfunction
 
 " Absolute indent value of the char right after the bracket at byte col.
@@ -231,40 +314,74 @@ function! brglng#indent_brackets#Get(lnum, kinds, lang) abort
     return 0
   endif
 
-  let pnum = prevnonblank(a:lnum - 1)
-  if pnum == 0
-    return 0
-  endif
-
   " C/C++ line splices disappear before bracket parsing; preserve the
   " physical indentation of the line immediately before the splice.
-  if a:lang !=# 'cmake' && getline(pnum) =~# '\\\s*$'
-    return indent(pnum)
+  if a:lang !=# 'cmake' && a:lnum > 1 && getline(a:lnum - 1) =~# '\\\s*$'
+    return s:RecordAutoIndent(a:lnum, a:lang, indent(a:lnum - 1))
   endif
 
-  let floor = max([1, pnum - get(g:, 'brglng_indent_brackets_max_walk', s:max_walk)])
-  let scans = s:GatherScans(a:kinds, floor, pnum)
-
   let cur_raw = getline(a:lnum)
+  let max_walk = get(g:, 'brglng_indent_brackets_max_walk', s:max_walk)
+
+  if a:lang !=# 'cmake'
+    let floor = max([1, a:lnum - 1 - max_walk])
+    let gathered = a:lnum > 1
+          \ ? s:GatherScans(a:kinds, floor, a:lnum - 1, a:lang)
+          \ : {'scans': {}, 'end_state': s:NewState()}
+    let scans = gathered.scans
+
+    " Preprocessor directives align to column 0 on reindent (= / gg=G) and
+    " when typing '#' on untouched auto-indent, while preserving manual
+    " indentation in insert mode.
+    if !s:InLiteral(gathered.end_state) && cur_raw =~# '^\s*#'
+      if mode() ==# 'i'
+        let l:st = get(b:, 'brglng_c_auto_indent', {})
+        if cur_raw =~# '^\s*#$'
+              \ && get(l:st, 'lnum', -1) == a:lnum
+              \ && !get(l:st, 'manual', 0)
+              \ && indent(a:lnum) == get(l:st, 'indent', -1)
+          return 0
+        endif
+        return -1
+      endif
+      return 0
+    endif
+
+    let pnum = s:PrevCodeLine(a:lnum, scans, floor)
+    if pnum == 0
+      return s:RecordAutoIndent(a:lnum, a:lang, 0)
+    endif
+    if pnum < floor
+      let floor = max([1, pnum - max_walk])
+      let scans = s:GatherScans(a:kinds, floor, pnum, a:lang).scans
+    endif
+  else
+    let pnum = prevnonblank(a:lnum - 1)
+    if pnum == 0
+      return 0
+    endif
+    let floor = max([1, pnum - max_walk])
+    let scans = s:GatherScans(a:kinds, floor, pnum, a:lang).scans
+  endif
 
   " ---- standalone closing brackets ----
   if cur_raw =~# '^\s*[\)\]}][\)\]},;\s]*\%(//.*\)\?$'
     let pr = s:Stackify(scans[pnum].events).leftover
     if !empty(pr) && scans[pnum].last_code_col == pr[-1][0]
       " previous line ends with an opener
-      return indent(pnum)
+      return s:RecordAutoIndent(a:lnum, a:lang, indent(pnum))
     endif
     let ctx = s:FindContext(scans, floor, pnum)
     if !empty(ctx) && ctx.trailing
       " previous line hangs at a bracket column
-      return s:HangCol(ctx.lnum, ctx.col)
+      return s:RecordAutoIndent(a:lnum, a:lang, s:HangCol(ctx.lnum, ctx.col))
     endif
     " C-family: brace scopes (incl. unbraced statements between) belong to
     " cindent; expression spans keep the simple dedent.
     if a:lang !=# 'cmake' && !empty(ctx) && ctx.kind ==# '{'
-      return cindent(a:lnum)
+      return s:RecordAutoIndent(a:lnum, a:lang, cindent(a:lnum))
     endif
-    return max([indent(pnum) - shiftwidth(), 0])
+    return s:RecordAutoIndent(a:lnum, a:lang, max([indent(pnum) - shiftwidth(), 0]))
   endif
 
   " ---- ordinary lines ----
@@ -273,31 +390,31 @@ function! brglng#indent_brackets#Get(lnum, kinds, lang) abort
     let chosen = psur[-1]
     if scans[pnum].last_code_col == chosen[0]
       " deepest opener ends the line: default indent chain
-      return indent(pnum) + shiftwidth()
+      return s:RecordAutoIndent(a:lnum, a:lang, indent(pnum) + shiftwidth())
     endif
-    return s:HangCol(pnum, chosen[0])
+    return s:RecordAutoIndent(a:lnum, a:lang, s:HangCol(pnum, chosen[0]))
   endif
 
   let ctx = s:FindContext(scans, floor, pnum)
   if !empty(ctx)
     if ctx.trailing
-      return s:HangCol(ctx.lnum, ctx.col)
+      return s:RecordAutoIndent(a:lnum, a:lang, s:HangCol(ctx.lnum, ctx.col))
     endif
     " C-family: statements inside a bare brace block progress via cindent
     " (nested scopes, unbraced if bodies, ...). cmake keeps the constant
     " default-indent chain.
     if a:lang !=# 'cmake' && ctx.kind ==# '{'
-      return cindent(a:lnum)
+      return s:RecordAutoIndent(a:lnum, a:lang, cindent(a:lnum))
     endif
     " mid-chain under an empty-opener span: constant level
-    return indent(ctx.lnum) + shiftwidth()
+    return s:RecordAutoIndent(a:lnum, a:lang, indent(ctx.lnum) + shiftwidth())
   endif
 
   " unclaimed
   if a:lang ==# 'cmake'
     return -1
   elseif exists('*cindent')
-    return cindent(a:lnum)
+    return s:RecordAutoIndent(a:lnum, a:lang, cindent(a:lnum))
   endif
   return -1
 endfunction

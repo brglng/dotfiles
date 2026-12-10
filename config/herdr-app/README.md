@@ -131,26 +131,38 @@ width. You can also drag the sidebar edge to resize it.
 In the rail, Spaces and Agents show the row number and program icon (or a
 generic terminal glyph). Hover over a row to see its expanded details. Spaces
 centers the pair in each button without dots; Agents shows the status indicator
-to the right of the icon. Spaces follows the selected pane of each space's active tab; for split tabs it reads this
+to the right of the icon. Rail buttons (fold, New space, machines, Settings)
+keep full-width hover backdrops. Spaces follows the selected pane of each space's active tab; for split tabs it reads this
 window's saved pane selection about twice a second. Expanded Spaces rows show
 the Git branch (including `main` and `master`) from the shipped mod's checkout
 lookup. As the sidebar narrows, the branch loses its leading text first, then
 disappears before the space name is shortened. Agents keeps the shipped sort
 options and keyboard navigation order.
 
-The 30 px tab bar sits at the bottom: scrollable square tabs show manual
-names or live terminal titles up to 600 px wide. Tab program icons are 14 px,
+The expanded sidebar follows Herdr 0.1.21's shipped layout: no brand icon,
+a top row with the sidebar fold button (and, where the traffic lights leave
+no room, a "Search or run" field under them that opens the command palette),
+11.5 px "Spaces" and "Agents 12" headings, rounded 7 px row and button
+backdrops, the shipped spacing and colors, and an accent-on-hover divider
+between the lists. The 32 px footer holds the machine dropdown (switch to
+or add a machine) and a Settings icon with the update dot.
+
+The 32 px tab bar, level with the footer, sits at the bottom, with a subtle left border in the terminal
+background color separating it from the sidebar. Tabs use the shipped sheet-tabs look
+and coloring upside down: inactive tabs are plain and muted, and the active
+tab hangs 28 px from the terminal sheet in the terminal background color with
+rounded bottom corners and concave feet. When a full-screen program paints its
+own background, the active tab and feet take that color with matching ink. Titles are manual names or live terminal titles up to 600 px
+wide. Tab program icons are 14 px,
 matching the shipped tab bar. Expanded Spaces and Agents program icons are
-16 px; rail program icons are 14 px. Tintable Spaces and tab glyphs are
+15 px; rail program icons are 14 px. Tintable Spaces and tab glyphs are
 white on dark themes and black on light themes, except Pi, which uses the
-theme foreground. Full-color images keep their original colors. After the
-tabs, computer, branch, and agent counts sit directly left of the text-only
-commands shortcut, with no divider between them. A
-missing palette binding shows "Commands" instead. The shortcut has 4 px left
-and right padding; the current tab uses the theme’s selected color for contrast
-in both Rosé Pine and Dawn. Dividers still separate
-the CPU/memory/uptime readings and the New/Files/Changes buttons. Hover an
-icon for its label. The linker deploys the two custom metric SVGs
+theme foreground. Full-color images keep their original colors. A "+" button
+(New tab menu) follows the last tab, as in the shipped tab bar. Right-aligned
+after it come the computer, branch, and agent counts (no palette shortcut hint).
+Dividers still separate
+the CPU/memory/uptime readings and the Files/Changes buttons. Hover an
+icon for its label. The linker deploys the tab mod's metric and tab-foot SVGs
 with the tab mod. Status values can truncate in narrow windows.
 
 While `brglng-tabs` is loaded, it saves stable live titles as native tab names
@@ -206,8 +218,8 @@ clipboard stays unchanged.
 
 The terminal area has a 3 px left inset and extends to the top edge
 without an OS title bar. Native macOS traffic lights sit at
-`[12, 16]` in the upper-left sidebar brand row. The shipped workspace chrome
-already leaves that 76 px rail row empty on macOS, so no brand overlaps them.
+`[12, 16]` in the upper-left sidebar top row. The `brglng-spaces` top row
+leaves that space empty on macOS, so nothing overlaps them.
 Drag the top of the sidebar to move the window. Rosé Pine/Dawn follow system
 appearance; Kitty graphics are built in.
 

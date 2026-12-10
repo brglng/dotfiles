@@ -80,6 +80,7 @@
 
 [
   "#define"
+  "#include"
   "#ifdef"
   "#ifndef"
   "#elif"

@@ -127,7 +127,7 @@ return {
                 enabled = true
             },
             cmake = {
-                enabled = true
+                enabled = false
             },
             clangd = {
                 enabled = true,
@@ -155,13 +155,13 @@ return {
                 }
             },
             emmylua_ls = {
-                enabled = true,
+                enabled = false,
             },
             jsonls = {
                 enabled = true,
             },
             lua_ls = {
-                enabled = false,
+                enabled = true,
                 settings = {
                     Lua = {
                         completion = {
@@ -177,9 +177,6 @@ return {
                         }
                     }
                 }
-            },
-            marksman = {
-                enabled = true
             },
             matlab_ls = {
                 enabled = true,
@@ -207,7 +204,7 @@ return {
                 enabled = true
             },
             pyrefly = {
-                enabled = false,
+                enabled = true,
             },
             pyright = {
                 enabled = false,
@@ -235,7 +232,7 @@ return {
                 enabled = true
             },
             ty = {
-                enabled = true,
+                enabled = false,
                 settings = {
                     ty = {
                         configuration = {

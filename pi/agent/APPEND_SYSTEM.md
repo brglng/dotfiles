@@ -67,9 +67,9 @@ Load and follow a skill immediately before the action that triggers it, unless y
 
 ## Automatic Delegation to Worker
 
-This section only applies when the `acp_delegate` tool is available.
+This section only applies when a subagent/delegation tool is available.
 
-Delegate implementation work to the `worker` subagent automatically, when:
+Delegate implementation work to the `worker` automatically, when:
 
 - The user's request has concrete implementation, modification, addition, or fix intent.
 - The changes are not small or simple.
@@ -77,7 +77,7 @@ Delegate implementation work to the `worker` subagent automatically, when:
 
 Notes on the delegation process:
 
-- Hand the implementation to `worker` via the `acp_delegate` tool (`async` by default) instead of editing files yourself.
+- Hand the implementation to `worker` via the delegation tool (use `async` by default) instead of editing files yourself.
 - Use a direct subagent without a workflow encapsulation if you only need one single subagent.
 - Write the task as a compact contract: goal, target files or seams, success criteria, and validation checks.
 - Inspect the relevant files, plan, or diagnostics first only when needed to write a clear task contract; otherwise let `worker` do its own inspection.

@@ -1,11 +1,12 @@
-// Adapted from Herdr App 0.1.18's shipped Spaces mod (Apache-2.0).
+// Adapted from Herdr App 0.1.18's shipped Spaces mod (Apache-2.0), restyled
+// after 0.1.21's sheet-side mod (sidebar top row, search field, headings).
 // Worktrees under their checkout, grouped
 // by machine. Show the selected pane's program and give the space name first
 // claim on the text width. Click to switch, right-click for its menu, drag to reorder.
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, watchFolder, window, layout, appHome, readTextFile, checking } from "herdr";
+import { spaces, machines, panes, terminals, keys, props, run, openOverlay, exec, hc, theme, watchFolder, window, layout, appHome, readTextFile, checking, shared, setShared } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -18,6 +19,72 @@ function find(node, id) {
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? Infinity;
+const narrow = () => sidebarWidth() < 160;
+const expandedWidth = () => {
+  const saved = shared("sidebar.width");
+  return Number.isFinite(saved) && saved >= 160 ? saved : 268;
+};
+
+// Same as brglng-agents: to the rail (on macOS wide enough for the traffic
+// lights), or back to the width it had.
+function toggleSidebar() {
+  const width = sidebarWidth();
+  if (!narrow()) setShared("sidebar.width", width);
+  // Mods edited before the rail went by width still read the flag.
+  setShared("sidebar.collapsed", !narrow());
+  const railWidth = window()?.platform === "macos" ? 76 : 44;
+  run("layout.resize", { id: "sidebar", px: narrow() ? expandedWidth() : railWidth });
+}
+
+const icon = (name, size) => svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+
+// From the shipped sheet-side mod: a key binding as the app's menus show it.
+function formatShortcut(keys, mac) {
+  const labels = mac
+    ? { control: "⌃", alt: "⌥", shift: "⇧", platform: "⌘", function: "Fn" }
+    : { control: "Ctrl", alt: "Alt", shift: "⇧", platform: "Super", function: "Fn" };
+  const modifier = new Map([
+    ["ctrl", "control"], ["alt", "alt"], ["shift", "shift"], ["fn", "function"],
+    ["cmd", "platform"], ["super", "platform"], ["win", "platform"],
+    ["secondary", mac ? "platform" : "control"],
+  ]);
+  const keyLabels = new Map([...Object.entries(labels), ["escape", "Esc"], ["pageup", "Page Up"], ["pagedown", "Page Down"]]);
+  const lowerAscii = text => text.replace(/[A-Z]/g, letter => letter.toLowerCase());
+
+  return (keys ?? "").split(/\p{White_Space}+/u).filter(Boolean).map(stroke => {
+    const parts = stroke.split("-");
+    const held = new Set();
+    let key;
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const lower = lowerAscii(part);
+      const mod = modifier.get(lower);
+      if (mod) {
+        held.add(mod);
+      } else if (i === parts.length - 1) {
+        if (/^[A-Z]$/.test(part)) held.add("shift");
+        key = lower;
+      } else if (parts[i + 1] === "" && stroke.endsWith("-")) {
+        key = "-";
+        break;
+      } else if (parts[i + 1].length > 1 && parts[i + 1].startsWith(">")) {
+        key = part;
+        i++;
+      } else {
+        return stroke;
+      }
+    }
+    // A modifier-only stroke presses the first held key in GPUI's priority order.
+    if (key === undefined) {
+      key = ["shift", "control", "alt", "platform", "function"].find(mod => held.has(mod));
+      if (key === undefined) return stroke;
+      held.delete(key);
+    }
+    const first = [...key][0] ?? "";
+    const label = keyLabels.get(key) ?? first.toUpperCase() + key.slice(first.length);
+    return [...Object.keys(labels).filter(mod => held.has(mod)).map(mod => labels[mod]), label].join(mac ? "" : " ");
+  }).join(", ");
+}
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -64,14 +131,24 @@ function spaceAvatar(name) {
 
 // TabInfo.active is per space; PaneInfo.focused is global. This screen's
 // view.json remembers selections for split tabs, keyed by the same qualified IDs.
-function selectedProgram(space, panesByTab, selections) {
+// An agent running inside an editor's terminal (e.g. Pi in Neovim) reports
+// itself, so its program is the agent; the space shows the editor instead.
+const EDITORS = {
+  nvim: { key: "nvim", name: "Neovim", icon: "icons/nvim.svg" },
+  vim: { key: "vim", name: "Vim", icon: "icons/vim.svg" },
+};
+function selectedProgram(space, panesByTab, selections, foregrounds) {
   const tab = space.tabs?.find(tab => tab.active);
   if (!tab) return null;
   const members = panesByTab.get(tab.id) ?? [];
   const pane = tab.panes === 1 && members.length === 1
     ? members[0]
     : members.find(p => p.pane === selections[tab.id]?.focused);
-  return pane?.terminal ? pane.program : null;
+  if (!pane?.terminal) return null;
+  const editor = pane.program?.agent ? EDITORS[foregrounds.get(pane.terminal)] : null;
+  return editor
+    ? { tint: true, tile: null, color: null, shell: false, agent: false, ...editor }
+    : pane.program;
 }
 
 // Follow the shipped tab bar's tintable-vs-image split, but use neutral ink.
@@ -82,7 +159,7 @@ function iconInk(chrome) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128 ? "#ffffff" : "#000000";
 }
 
-const PROGRAM_ICON_SIZE = 16;
+const PROGRAM_ICON_SIZE = 15;
 
 function programIcon(program, t, size = PROGRAM_ICON_SIZE) {
   const path = program?.icon ?? "mods/workspace-chrome/terminal.svg";
@@ -393,9 +470,10 @@ export default class Spaces extends View {
       if (!panesByTab.has(p.tab)) panesByTab.set(p.tab, []);
       panesByTab.get(p.tab).push(p);
     }
+    const foregrounds = new Map(terminals().map(k => [k.address, k.foreground?.name]));
     const list = sp.map((w, i) => ({
       w, i, g: this.git[where(w, ps)] ?? null,
-      program: selectedProgram(w, panesByTab, this.selections),
+      program: selectedProgram(w, panesByTab, this.selections, foregrounds),
     }));
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
@@ -466,6 +544,7 @@ export default class Spaces extends View {
       let tooltip = m ? `${m} · ${machineStatus}` : "This computer";
       if (login) tooltip = `${m} needs a login: run ${login}. Click for Copy.`;
       const head = h_flex().id(`machine-${m ?? "local"}`).h(26).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
+        .when(!collapsed, el => el.rounded(7))
         .when(collapsed, el => el.mt(4).w_full().justify_center().tooltip(tooltip))
         .cursor_pointer().hover(s => s.bg(t.hover))
         .on_click((_e, cx) => {
@@ -499,7 +578,7 @@ export default class Spaces extends View {
         .when(collapsed, el => el.w(RAIL_CELL).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
           .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
             .child(svg("mods/workspace-chrome/plus.svg").size(10))))
-        .when(!collapsed, el => el.child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
+        .when(!collapsed, el => el.rounded(7).child(svg("mods/workspace-chrome/plus.svg").size(12)).child("New space there"));
       if (!collapsed && rebuilt) { before += 1; return [head]; }
       const cell = collapsed ? railCell : (el) => el;
       const guidance = !collapsed && login ? [v_flex().px(8).pb(6).gap(3).flex_none()
@@ -522,7 +601,7 @@ export default class Spaces extends View {
     });
   }
 
-  labels(w, branch, t) {
+  labels(w, branch, t, on) {
     if (!this.widths.has(w.id)) this.widths.set(w.id, {});
     const widths = this.widths.get(w.id);
     const visible = showBranch(widths, w.name, branch);
@@ -547,7 +626,7 @@ export default class Spaces extends View {
           .child(measure("branch", branch, branch, 11.5))
           .child(measure("suffix", branch, branchSuffix(branch), 11.5)),
       ))
-      .child(div().min_w(0).text_color(t.foreground).child(w.name)
+      .child(div().min_w(0).text_color(on ? t.foreground : t.muted).child(w.name)
         .when(visible, el => el.flex_none().whitespace_nowrap())
         .when(!visible, el => el.flex_initial().truncate()))
       .when(visible, el => el.child(div().flex_auto().min_w(0).overflow_hidden().whitespace_nowrap()
@@ -565,6 +644,7 @@ export default class Spaces extends View {
       .h(rowHeight({ tree }))
       .flex_none()
       .justify_center()
+      .rounded(7)
       .when(on, (el) => el.bg(t.selected))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
@@ -602,11 +682,11 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22))
-          .child(h_flex().size(tree ? PROGRAM_ICON_SIZE : 18).flex_none().items_center().justify_center()
+          .child(h_flex().w(tree ? PROGRAM_ICON_SIZE : 18).flex_none().items_center().justify_center()
             .when(Boolean(program), el => el.child(programIcon(program, t)))
-            .when(!program && Boolean(tree), el => el.child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(iconInk(t.chrome))))
-            .when(!program && !tree, el => el.child(div().text_size(10.5).font_bold().child(spaceAvatar(w.name)))))
-          .child(this.labels(w, g ? g.branch ?? "detached" : "", t))
+            .when(!program && Boolean(tree), el => el.child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim)))
+            .when(!program && !tree, el => el.child(div().text_size(10.5).font_bold().text_color(on ? t.foreground : t.muted).child(spaceAvatar(w.name)))))
+          .child(this.labels(w, g ? g.branch ?? "detached" : "", t, on))
           .when(g?.ahead > 0 || g?.behind > 0, el => el.child(h_flex().flex_none().gap(5).text_size(11.5)
             .when(g?.ahead > 0, el => el.child(div().text_color(t.ansi2).child(`↑${g.ahead}`)))
             .when(g?.behind > 0, el => el.child(div().text_color(t.ansi1).child(`↓${g.behind}`))))),
@@ -634,10 +714,49 @@ export default class Spaces extends View {
         .child(programIcon(program, t, 14)));
   }
 
+  // The shipped sheet-side buttons: a rounded backdrop, or a full-width one on the rail.
+  button(t, id, glyph, label, action, rail = false) {
+    return h_flex().id(id).flex_none().items_center().justify_center()
+      .when(rail, el => el.w_full().h(30))
+      .when(!rail, el => el.size(26).rounded(7))
+      .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(label)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(icon(glyph, 15));
+  }
+
+  search(t, mac, width) {
+    const hint = formatShortcut(keys().find(k => k.section === "global" && k.action === "app.palette")?.keys, mac);
+    return h_flex().id("sidebar-search").h(28).flex_1().min_w(0).items_center().px(9).gap(8).rounded(7)
+      .bg(t.hover).text_color(t.dim).hover(s => s.bg(t.selected).text_color(t.foreground)).cursor_pointer()
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => run("app.palette"))
+      .child(image("frame/welcome/herdr.png").size(16).rounded(4).flex_none())
+      .child(div().flex_1().min_w(0).truncate().text_size(12.5).child("Search or run"))
+      .when(Boolean(hint) && width >= 210, el => el.child(div().flex_none().text_size(11).child(hint)));
+  }
+
+  // The sidebar's top row, under the window buttons: no brand, only the fold button
+  // (and the search field where the window buttons leave room for it).
+  top(t, collapsed) {
+    const w = window(), mac = w?.platform === "macos";
+    const hasLights = mac && !w?.fullscreen;
+    const toggle = this.button(t, "sidebar-toggle", "sidebar", collapsed ? "Expand sidebar" : "Fold sidebar", toggleSidebar, collapsed);
+    if (collapsed) {
+      // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
+      const rail = h_flex().size_full().bg(t.chrome).justify_center();
+      return hasLights && w?.titlebar === "none" ? rail : rail.pt(8).items_start().child(toggle);
+    }
+    // pt(11): the same top row as the shipped layout's sidebar.
+    if (hasLights) return h_flex().size_full().bg(t.chrome).pt(11).pr(8).items_center().justify_end().child(toggle);
+    return h_flex().size_full().bg(t.chrome).pt(11).pl(10).pr(8).gap(3).items_center()
+      .child(this.search(t, mac, sidebarWidth())).child(toggle);
+  }
+
   render() {
     const t = theme();
     const width = sidebarWidth();
     const collapsed = width < 160;
+    if (props()?.part === "top") return this.top(t, collapsed);
+    const w = window(), mac = w?.platform === "macos";
+    const searchRow = mac && !collapsed && !w?.fullscreen;
     const sp = spaces();
     const ids = new Set(sp.map(p => p.id));
     for (const id of this.widths.keys()) if (!ids.has(id)) this.widths.delete(id);
@@ -650,14 +769,13 @@ export default class Spaces extends View {
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-      .child(h_flex().h(31).pl(8).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
-        .when(collapsed, el => el.pl(0).pr(0).justify_center())
-        .when(!collapsed, el => el.child("Spaces"))
-        .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().hover(s => s.bg(t.hover).text_color(t.foreground))
-          .when(collapsed, el => el.w_full())
-          .when(!collapsed, el => el.rounded(6))
-          .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14))))
-      .child(v_flex().flex_1().min_h(0).pb(14)
+      .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
+      .when(collapsed, el => el.child(h_flex().h(31).flex_none().items_center()
+        .child(this.button(t, "space-new", "plus", "New space", () => run("space.new"), true))))
+      .when(!collapsed, el => el.child(h_flex().h(30).mt(1).mx(8).px(8).flex_none().items_center().justify_between()
+        .text_size(11.5).font_medium().text_color(t.dim).child("Spaces")
+        .child(this.button(t, "space-new", "plus", "New space", () => run("space.new")))))
+      .child(v_flex().id("space-list").flex_1().min_h(0).when(!collapsed, el => el.px(8))
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })

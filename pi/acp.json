@@ -1,0 +1,13 @@
+{
+  "delegate": {
+    "enabled": false,
+    "displayUsage": "merged"
+  },
+  "agents": {
+    "reviewer": { "model": "openai-codex/gpt-6.2-sol", "thinkingLevel": "xhigh" },
+    "researcher": { "model": "openai-codex/gpt-6.2-sol", "thinkingLevel": "medium" },
+    "worker":   { "model": "openai-codex/gpt-6.2-sol", "thinkingLevel": "medium" },
+    "planner": { "model": "openai-codex/gpt-6.2-astra", "thinkingLevel": "xhigh" },
+    "oracle":   { "model": "openai-codex/gpt-6.2-astra", "thinkingLevel": "xhigh" }
+  }
+}

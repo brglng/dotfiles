@@ -1,0 +1,44 @@
+{
+  "groups": {
+    "default": {
+      "tools": {
+        "agy_web_search": "allow",
+
+        "ask": "allow",
+        "ask_user_question": "allow",
+
+        "codemode": "allow",
+        "edit": "ask",
+        "read": "allow",
+        "write": "ask",
+
+        "acp_*": "allow",
+        "compress": "allow",
+        "decompress": "allow",
+        "search_context": "allow",
+        "acp_status": "allow",
+        "subagent": "allow",
+        "subagents": "allow",
+        "subagent_*": "allow",
+        "subagents_*": "allow",
+        "*_subagent": "allow",
+        "*_subagents": "allow",
+        "list_batches": "allow",
+
+        "bg_*": "allow",
+        "fusion_*": "allow",
+
+        "hindsight_*": "allow",
+        "lens_*": "allow",
+        "symbol_search": "allow",
+
+        "todo": "allow",
+        "todo_*": "allow",
+        "tool_search": "allow",
+        "list_tasks": "allow",
+
+        "grill_*": "allow"
+      }
+    }
+  }
+}

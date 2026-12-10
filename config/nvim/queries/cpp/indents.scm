@@ -105,6 +105,7 @@
 
 [
   "#define"
+  "#include"
   "#ifdef"
   "#ifndef"
   "#elif"
@@ -116,6 +117,7 @@
 [
   (preproc_arg)
   (string_literal)
+  (raw_string_literal)
 ] @indent.ignore
 
 ((ERROR

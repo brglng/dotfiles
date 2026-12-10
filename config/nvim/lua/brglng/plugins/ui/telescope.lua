@@ -13,11 +13,6 @@ return {
         "benfowler/telescope-luasnip.nvim"
     },
     config = function()
-        require('telescope').load_extension('asynctasks')
-        require('telescope').load_extension('fzf')
-        require("telescope").load_extension("ui-select")
-        require('telescope').load_extension('luasnip')
-
         local actions = require("telescope.actions")
 
         local layout_strategies = require('telescope.pickers.layout_strategies')
@@ -202,6 +197,7 @@ return {
                     hijack_netrw = false
                 },
                 ["ui-select"] = {
+                    wrap_results = true,
                     layout_config = {
                         width = 0.5,
                         height = 0.5
@@ -245,14 +241,40 @@ return {
                 TelescopePreviewTitle = { fg = "Normal.bg", bg = "FloatTitle.fg" },
                 TelescopeSelection = { fg = "PmenuSel.fg", bg = "PmenuSel.bg" },
                 TelescopeMatching = { link = "Search" },
-                TelescopePromptNormal = { fg = "NormalFloat.fg,Normal.fg", bg = nil },
-                TelescopePromptBorder = { fg = "FloatBorder.fg", bg = nil },
-                TelescopeNormal = { fg = "NormalFloat.fg,Normal.fg", bg = nil },
-                TelescopeResultsBorder = { fg = "FloatBorder.fg", bg = nil, },
-                TelescopePreviewNormal = { fg = "NormalFloat.fg,Normal.fg", bg = nil, },
-                TelescopePreviewBorder = { fg = "FloatBorder.fg", bg = nil },
+                TelescopePromptNormal = { fg = "NormalFloat.fg,Normal.fg", bg = "Normal.bg" },
+                TelescopePromptBorder = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                TelescopeNormal = { fg = "NormalFloat.fg,Normal.fg", bg = "Normal.bg" },
+                TelescopeResultsBorder = { fg = "FloatBorder.fg", bg = "Normal.bg", },
+                TelescopePreviewNormal = { fg = "NormalFloat.fg,Normal.fg", bg = "Normal.bg", },
+                TelescopePreviewBorder = { fg = "FloatBorder.fg", bg = "Normal.bg" },
                 TelescopePreviewLine = { link = "CursorLine" }
             }
+        end
+
+        local native_select = vim.ui.select
+
+        require('telescope').load_extension('asynctasks')
+        require('telescope').load_extension('fzf')
+        require("telescope").load_extension("ui-select")
+        require('telescope').load_extension('luasnip')
+
+        local telescope_select = vim.ui.select
+
+        vim.ui.select = function(items, opts, on_choice)
+            local kind = opts and opts.kind
+            if kind == "pi-extension-select" then
+                local native_opts = vim.tbl_extend("force", {}, opts, {
+                    format_item = function(item)
+                        local label = (opts.format_item or tostring)(item)
+                        return (label:gsub("^%s*%d+[.)]%s+", "", 1))
+                    end,
+                })
+                return native_select(items, native_opts, on_choice)
+            end
+            if type(kind) == "string" and (kind == "pi-select" or kind == "pi-extension-select" or kind == "pi-confirm") then
+                return native_select(items, opts, on_choice)
+            end
+            return telescope_select(items, opts, on_choice)
         end
     end,
     keys = {

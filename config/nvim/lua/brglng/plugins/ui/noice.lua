@@ -120,6 +120,22 @@ return {
                     end
                 end)()
             },
+            confirm = {
+                border = {
+                    style = (function()
+                        if vim.g.neovide then
+                            return "solid"
+                        else
+                            return "rounded"
+                        end
+                    end)(),
+                    text = {
+                        top = { { " Confirm ", "NoiceConfirmTitle" } },
+                        top_align = "center",
+                    },
+                },
+                position = { row = "50%", col = "50%" },
+            },
             hover = (function()
                 if vim.g.neovide then
                     return {
@@ -323,6 +339,22 @@ return {
     },
     config = function(_, opts)
         require("noice").setup(opts)
+
+        -- Fix missing newline in cmdline popup
+        local cmdline = require("noice.ui.cmdline")
+        local on_show = cmdline.on_show
+        cmdline.on_show = function(event, content, pos, firstc, prompt, indent, level)
+            local message = cmdline.confirm_message
+            local last_line = message and message:last_line()
+            if last_line and last_line:content():find("%S")
+                and type(prompt) == "string" and prompt ~= ""
+                and not prompt:match("^[ \t]*\n")
+            then
+                prompt = "\n" .. prompt
+            end
+            return on_show(event, content, pos, firstc, prompt, indent, level)
+        end
+
         require('telescope').load_extension('noice')
 
         -- Always open :Notifications in a split window via noice history
@@ -331,115 +363,43 @@ return {
             require("noice").cmd("history")
         end, { desc = "Show all messages/notifications in a split window" })
 
-        local set_noice_color = function()
-            local brglng = require("brglng")
-            local Normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
-            local NormalFloat = vim.api.nvim_get_hl(0, { name = 'NormalFloat', link = false })
-            local FloatBorder = vim.api.nvim_get_hl(0, { name = 'FloatBorder', link = false })
-            local FloatTitle = vim.api.nvim_get_hl(0, { name = 'FloatTitle', link = false })
-            local DiagnosticSignInfo = vim.api.nvim_get_hl(0, { name = 'DiagnosticSignInfo', link = false })
-            local DiagnosticSignWarn = vim.api.nvim_get_hl(0, { name = 'DiagnosticSignWarn', link = false })
-            if vim.g.neovide then
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopup', {
-                    fg = NormalFloat.fg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorder', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderCmdline', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderSearch', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderLua', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderHelp', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderInput', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderFilter', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderCalculator', {
-                    fg = NormalFloat.bg,
-                    bg = NormalFloat.bg
-                })
-            else
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorder', {
-                    fg = FloatBorder.fg,
-                    bg = Normal.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderCmdline', {
-                    fg = FloatBorder.fg,
-                    bg = Normal.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderLua', {
-                    fg = FloatBorder.fg,
-                    bg = Normal.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderHelp', {
-                    fg = FloatBorder.fg,
-                    bg = Normal.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderFilter', {
-                    fg = FloatBorder.fg,
-                    bg = Normal.bg
-                })
-                vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupBorderCalculator', {
-                    fg = FloatBorder.fg,
-                    bg = Normal.bg
-                })
-            end
-            vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupTitleCmdline', {
-                fg = Normal.bg,
-                bg = FloatTitle.fg,
+        require("brglng").hl.transform_tbl(function()
+            vim.tbl_deep_extend('force', (function()
+                if vim.g.neovide then
+                    return {
+                        NoiceCmdlinePopup = { fg = "NormalFloat.fg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorder = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorderCmdline = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorderSearch = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorderLua = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorderHelp = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorderInput = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorderFilter = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                        NoiceCmdlinePopupBorderCalculator = { fg = "NormalFloat.bg", bg = "NormalFloat.bg" },
+                    }
+                else
+                    return {
+                        NoiceCmdlinePopupBorder = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                        NoiceCmdlinePopupBorderCmdline = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                        NoiceCmdlinePopupBorderSearch = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                        NoiceCmdlinePopupBorderLua = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                        NoiceCmdlinePopupBorderHelp = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                        NoiceCmdlinePopupBorderInput = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                        NoiceCmdlinePopupBorderFilter = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                        NoiceCmdlinePopupBorderCalculator = { fg = "FloatBorder.fg", bg = "Normal.bg" },
+                    }
+                end
+            end)(), {
+                NoiceConfirmTitle = { fg = "Normal.bg", bg = "FloatBorder.fg" },
+                NoiceCmdlinePopupTitleCmdline = { fg = "Normal.bg", bg = "FloatTitle.fg" },
+                NoiceCmdlinePopupTitleSearch = { fg = "Normal.bg", bg = "DiagnosticSignWarn.fg" },
+                NoiceCmdlinePopupTitleLua = { fg = "Normal.bg", bg = "FloatTitle.fg" },
+                NoiceCmdlinePopupTitleHelp = { fg = "Normal.bg", bg = "FloatTitle.fg" },
+                NoiceCmdlinePopupTitleInput = { fg = "Normal.bg", bg = "DiagnosticSignInfo.fg" },
+                NoiceCmdlinePopupTitleFilter = { fg = "Normal.bg", bg = "FloatTitle.fg" },
+                NoiceCmdlinePopupTitleCalculator = { fg = "Normal.bg", bg = "FloatTitle.fg" },
             })
-            vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupTitleSearch', {
-                fg = Normal.bg,
-                bg = DiagnosticSignWarn.fg,
-            })
-            vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupTitleLua', {
-                fg = Normal.bg,
-                bg = FloatTitle.fg,
-            })
-            vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupTitleHelp', {
-                fg = Normal.bg,
-                bg = FloatTitle.fg,
-            })
-            vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupTitleInput', {
-                fg = Normal.bg,
-                bg = DiagnosticSignInfo.fg,
-            })
-            vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupTitleFilter', {
-                fg = Normal.bg,
-                bg = FloatTitle.fg,
-            })
-            vim.api.nvim_set_hl(0, 'NoiceCmdlinePopupTitleCalculator', {
-                fg = Normal.bg,
-                bg = FloatTitle.fg,
-            })
-        end
-        set_noice_color()
-        vim.api.nvim_create_autocmd("ColorScheme", {
-            pattern = "*",
-            callback = set_noice_color
-        })
-        vim.api.nvim_create_autocmd("OptionSet", {
-            pattern = "background",
-            callback = set_noice_color
-        })
+        end)
 
         local format = require("noice.lsp.format")
         local hacks = require("noice.util.hacks")

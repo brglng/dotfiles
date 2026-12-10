@@ -215,6 +215,35 @@ function escapeSystemMessage<T extends SystemMessageLike>(
 	};
 }
 
+/**
+ * Turns `options.forceSystemPrompt` into an accessor that escapes every assigned string.
+ *
+ * Pi passes the same options object to every `before_agent_start` handler and assigns
+ * `result.systemPrompt` to its `forceSystemPrompt`, so this also covers handlers that run
+ * after this extension. Returns `false` if the property cannot be redefined.
+ */
+export function interceptForcedSystemPrompt(
+	options: { forceSystemPrompt?: string },
+	knownCommands: ReadonlySet<string>,
+): boolean {
+	const escapeValue = (value: string | undefined): string | undefined =>
+		typeof value === "string" ? escapeSystemPromptSlashes(value, knownCommands) : value;
+	let current = escapeValue(options.forceSystemPrompt);
+	try {
+		Object.defineProperty(options, "forceSystemPrompt", {
+			configurable: true,
+			enumerable: true,
+			get: () => current,
+			set: (value: string | undefined) => {
+				current = escapeValue(value);
+			},
+		});
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 export default function escapeSystemPromptSlashesExtension(pi: ExtensionAPI) {
 	// Primary hook: runs before every LLM request (including mid-session model/provider
 	// switches, virtual-model routing, retries, steering, and continuations) on a
@@ -242,20 +271,22 @@ export default function escapeSystemPromptSlashesExtension(pi: ExtensionAPI) {
 		return { messages };
 	});
 
-	// Fallback hook: if another extension set `forceSystemPrompt`, Pi projects it after
-	// `context_with_system`, so escape it here without setting `forceSystemPrompt` ourselves.
+	// Forced-prompt hook: a `forceSystemPrompt` set by any `before_agent_start` handler is
+	// projected onto the request after `context_with_system`, replacing the escaped system
+	// messages. Handlers that load after this extension (e.g. one returning `{ systemPrompt }`
+	// on every run) would otherwise slip through, so intercept every later assignment.
 	pi.on("before_agent_start", (event, ctx) => {
 		if (!shouldEscapeForModel(ctx.model)) {
 			return;
 		}
-		const forced = event.systemPromptOptions.forceSystemPrompt;
-		if (typeof forced !== "string") {
-			return;
-		}
 		const knownCommands = collectKnownSlashCommands(pi);
-		const escaped = escapeSystemPromptSlashes(forced, knownCommands);
-		if (escaped !== forced) {
-			event.systemPromptOptions.forceSystemPrompt = escaped;
+		const options = event.systemPromptOptions;
+		if (!interceptForcedSystemPrompt(options, knownCommands)) {
+			// Interception unavailable: escape whatever is forced so far.
+			const forced = options.forceSystemPrompt;
+			if (typeof forced === "string") {
+				options.forceSystemPrompt = escapeSystemPromptSlashes(forced, knownCommands);
+			}
 		}
 	});
 }

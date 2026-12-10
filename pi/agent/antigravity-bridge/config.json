@@ -6,7 +6,7 @@
   "skipPermissions": true,
   "defaultModel": "gemini-4-hydrogen",
   "defaultThinking": "medium",
-  "askTool": true,
+  "askTool": false,
   "webTools": true,
   "bridgeTools": "codemode",
   "digest": true,
@@ -19,7 +19,9 @@
   "acp": {
     "usageEstimate": "estimate",
     "sessionTimeoutMs": 20000,
-    "sessionRetryOnTimeout": false
+    "sessionRetryOnTimeout": false,
+    "digestMaxChars": 24000,
+    "leanAgent": false
   },
   "digestMigrated": true
 }
