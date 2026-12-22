@@ -6,9 +6,10 @@
   "skipPermissions": true,
   "defaultModel": "gemini-4-hydrogen",
   "defaultThinking": "medium",
-  "askTool": false,
+  "askTool": true,
   "webTools": true,
-  "bridgeTools": "codemode",
+  "backgroundWatch": true,
+  "bridgeTools": "all",
   "digest": true,
   "systemPrompt": true,
   "inactivityTimeoutMin": 5,
@@ -21,7 +22,7 @@
     "sessionTimeoutMs": 20000,
     "sessionRetryOnTimeout": false,
     "digestMaxChars": 24000,
-    "leanAgent": false
+    "leanAgentOptIn": false
   },
   "digestMigrated": true
 }
