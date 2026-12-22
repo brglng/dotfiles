@@ -1,6 +1,7 @@
 return {
     "romgrk/barbar.nvim",
-    enabled = false,
+    enabled = true,
+    cond = false,
     dependencies = {
         'lewis6991/gitsigns.nvim',
         "echasnovski/mini.icons",
@@ -19,7 +20,7 @@ return {
         }
     },
     keys = {
-        { '<Leader>b', mode = 'n', "<Cmd>BufferPick<CR>", desc = 'Buffer Pick' },
+        -- { '<Leader>b', mode = 'n', "<Cmd>BufferPick<CR>", desc = 'Buffer Pick' },
         { '<Leader>B', mode = 'n', "<Cmd>BufferPickDelete<CR>", desc = 'Buffer Pick Delete' },
         { '[b', mode = 'n', "<Cmd>BufferPrevious<CR>", desc = 'Previous Buffer' },
         { ']b', mode = 'n', "<Cmd>BufferNext<CR>", desc = 'Next Buffer' },
@@ -31,19 +32,19 @@ return {
             BufferCurrent = { fg = "Normal.fg", bg = "Normal.bg", bold = true },
             BufferCurrentMod = { fg = "DiagnosticError.fg", bg = "Normal.bg", bold = true },
             BufferCurrentSign = { fg = "Special.fg", bg = "Normal.bg", bold = true },
-            BufferCurrentTarget = { fg = "red", bg = "Normal.bg", bold = true },
+            BufferCurrentTarget = { fg = "Red.fg", bg = "Normal.bg", bold = true },
             BufferInactive = { fg = "Comment.fg", bg = { "darken", from = "Normal.bg", amount = 0.1 } },
             BufferInactiveSign = {
                 fg = { "darken",  from = "Normal.bg", amount = 0.2 },
                 bg = { "darken", from = "Normal.bg", amount = 0.1 }
             },
-            BufferInactiveTarget = { fg = "red", bg = { "darken", from = "Normal.bg", amount = 0.1 }, bold = true },
+            BufferInactiveTarget = { fg = "Red.fg", bg = { "darken", from = "Normal.bg", amount = 0.1 }, bold = true },
             BufferVisible = { fg = "Comment.fg", bg = { "darken", from = "Normal.bg", amount = 0.05 } },
             BufferVisibleSign = {
                 fg = { "darken", from = "Normal.bg", amount = 0.2 },
                 bg = { "darken", from = "Normal.bg", amount = 0.05 }
             },
-            BufferVisibleTarget = { fg = "red", bg = { "darken", from = "Normal.bg", amount = 0.05 }, bold = true },
+            BufferVisibleTarget = { fg = "Red.fg", bg = { "darken", from = "Normal.bg", amount = 0.05 }, bold = true },
             BufferOffset = { fg = "Comment.fg", bg = "NormalFloat.bg,Normal.bg" },
         }
 

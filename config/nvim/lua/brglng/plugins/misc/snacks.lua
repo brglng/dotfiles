@@ -18,12 +18,13 @@ return {
             -- end,
         },
         image = {
-            enabled = ((not vim.g.neovide) and vim.fn.has("win32") == 0),
+            -- enabled = ((not vim.g.neovide) and vim.fn.has("win32") == 0),
+            enabled = false,
             force = true,
             doc = {
                 enabled = true,
-                inline = true,
-                float = false,
+                inline = false,
+                float = true,
             },
         },
         input = {

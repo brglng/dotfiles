@@ -29,11 +29,25 @@ return {
         -- { "folke/snacks.nvim" },
         { "jbyuki/nabla.nvim" },
         { "nvim-neorg/neorg-telescope" },
-        { dir = vim.fs.normalize("~/github/brglng/neorg-indexer") },
-        -- { dir = vim.fs.normalize("~/github/brglng/neorg-nabla") },
-        { dir = vim.fs.normalize("~/github/brglng/neorg-math-renderer") },
-        { dir = vim.fs.normalize("~/github/brglng/neorg-table-renderer") },
-        { dir = vim.fs.normalize("~/github/brglng/neorg-new") },
+        {
+            dir = vim.fs.normalize("~/github/brglng/neorg-indexer")
+        },
+        -- {
+        --     "brglng/neorg-nabla",
+        --     dir = vim.fs.normalize("~/github/brglng/neorg-nabla")
+        -- },
+        {
+            -- "brglng/neorg-math-renderer",
+            dir = vim.fs.normalize("~/github/brglng/neorg-math-renderer")
+        },
+        {
+            -- "brglng/neorg-table-renderer",
+            dir = vim.fs.normalize("~/github/brglng/neorg-table-renderer")
+        },
+        {
+            -- "brglng/neorg-new",
+            dir = vim.fs.normalize("~/github/brglng/neorg-new")
+        },
     },
     ft = "norg",
     cmd = "Neorg",

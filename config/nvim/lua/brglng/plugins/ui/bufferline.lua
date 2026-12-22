@@ -1,7 +1,7 @@
 return {
     "akinsho/bufferline.nvim",
     enabled = true,
-    version = "*",
+    cond = true,
     dependencies = {
         "echasnovski/mini.icons",
     },
@@ -48,7 +48,7 @@ return {
                 }
             },
             -- separator_style = { '', '' }
-            separator_style = 'slant'
+            -- separator_style = 'slant'
         },
         highlights = {
     	    buffer_selected = { italic = false },
