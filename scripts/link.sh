@@ -187,6 +187,7 @@ function link_common() {
     link "gemini/antigravity-cli/settings.json"
     link "pi/agent/antigravity-bridge/config.json"
     link "pi/agent/extensions/contextual-ctrl-c.ts"
+    link "pi/agent/extensions/disable-questionnaire.ts"
     link "pi/agent/extensions/osc7501.ts"
     link "pi/agent/extensions/escape-system-prompt-slashes.ts"
     link "pi/agent/extensions/pi-auto-review/config.json"
