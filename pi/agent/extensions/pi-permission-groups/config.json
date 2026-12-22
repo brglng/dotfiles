@@ -1,16 +1,25 @@
 {
+  "defaultGroup": "global",
+  "allowProjectPolicyLooseningGlobal": true,
   "groups": {
-    "default": {
-      "tools": {
+    "global": {
+      "tool": {
+        "read": "sandbox",
+        "write": "ask",
+        "edit": "ask",
+        "find": "sandbox",
+        "grep": "sandbox",
+        "ls": "sandbox",
+        "bash": "sandbox",
+        "codemode": "allow",
+        "ffgrep": "sandbox",
+        "fffind": "sandbox",
+
         "agy_web_search": "allow",
+        "agy_read_url": "allow",
 
         "ask": "allow",
         "ask_user_question": "allow",
-
-        "codemode": "allow",
-        "edit": "ask",
-        "read": "allow",
-        "write": "ask",
 
         "acp_*": "allow",
         "compress": "allow",
@@ -31,13 +40,25 @@
         "hindsight_*": "allow",
         "lens_*": "allow",
         "symbol_search": "allow",
+        "ast_grep_search": "allow",
+        "module_report": "allow",
+        "project_report": "allow",
 
         "todo": "allow",
         "todo_*": "allow",
         "tool_search": "allow",
         "list_tasks": "allow",
 
-        "grill_*": "allow"
+        "grill_*": "allow",
+
+        "**": "default.tool"
+      },
+      "userShell": "sandbox",
+      "sandbox": {
+        "filesystem": {
+          "/**": "allowRead",
+          "": "default.sandbox"
+        }
       }
     }
   }
