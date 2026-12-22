@@ -64,8 +64,7 @@ for editor in $editors; do
         typing_custom:typing_custom.expected
         control_flow:control_flow.expected
         bare_keyword:bare_keyword.expected"
-    # Multi-line literals are detected through the treesitter tree, which
-    # only Neovim has.
+    # Multi-line literals are handled by the Lua scanner (Neovim only).
     if [ "$editor" = nvim ]; then
         checks="$checks literal:literal.expected"
     fi

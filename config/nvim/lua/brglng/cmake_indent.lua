@@ -2,10 +2,10 @@
 ---
 --- M.get(lnum) claims call arguments and the block structure (treesitter
 --- parses incomplete blocks, as they exist while typing, as ERROR nodes and
---- indents them wrongly).  It returns -1, leaving the line to the treesitter
---- fallback of brglng.treesitter_indent, for lines that start inside a
---- multi-line quoted argument, bracket argument or bracket comment, and for
---- end/middle keywords without a matching opener.
+--- indents them wrongly).  It returns -1, keeping the line's current
+--- indentation, for lines that start inside a multi-line quoted argument,
+--- bracket argument or bracket comment, and for end/middle keywords without a
+--- matching opener.
 ---
 --- Rules (sw = 'shiftwidth'):
 ---
@@ -30,7 +30,8 @@
 ---       is not ALL-CAPS and KEYWORD is [A-Z][A-Z0-9_]* -> shiftwidth style
 ---     - anything else                             -> hanging style
 ---   Shiftwidth style: first line = opener indent + sw, ')' = opener indent.
----   Hanging style: first line and ')' = column right after '('.
+---   Hanging style: first line = column right after '(', ')' = opener indent
+---   (or column right after '(' for bare '(' groups).
 ---
 ---       target_link_libraries(a PUBLIC      install(TARGETS foo
 ---         b                                         DESTINATION bin)
@@ -66,9 +67,17 @@ local default_object_commands = {
     'target_*',
     'add_dependencies',
     'set_target_properties',
+    'set_source_files_properties',
+    'set_tests_properties',
+    'set_package_properties',
     'add_executable',
     'add_library',
     'add_custom_target',
+    'project',
+    'source_group',
+    'find_package',
+    'fetchcontent_declare',
+    'externalproject_add',
 }
 
 local block_cmd = {
@@ -108,59 +117,114 @@ local function getline(lnum)
     return vim.api.nvim_buf_get_lines(0, lnum - 1, lnum, false)[1] or ''
 end
 
-local literal_types = {
-    quoted_argument = true,
-    bracket_argument = true,
-    bracket_comment = true,
-}
+-- Per-M.get() map from 1-based line number to the continuing multi-line
+-- literal prefix on that line:
+--   nil    : line does not start inside a multi-line literal
+--   true   : entire line is inside a continuing multi-line literal
+--   number : 1-based inclusive byte index where the continuing literal closes
+local literal_prefix = {}
 
--- Syntax tree root of the current buffer for one M.get() call; nil when no
--- cmake parser is available.
-local tree_root = nil
+--- Scan lines 1..upto in pure Lua to record which lines start inside a
+--- multi-line quoted argument ("..."), bracket argument ([=*[...]=*]), or
+--- bracket comment (#[=*[...]=*]).  Avoids calling vim.treesitter inside
+--- indentexpr.
+local function scan_literals(upto)
+    literal_prefix = {}
+    local lines = vim.api.nvim_buf_get_lines(0, 0, upto, false)
+    local state = nil -- nil | 'quote' | 'bracket'
+    local close_delim = nil
 
-local function update_tree()
-    tree_root = nil
-    pcall(function()
-        local parser = vim.treesitter.get_parser(0, 'cmake')
-        if parser then
-            tree_root = parser:parse()[1]:root()
+    for l = 1, #lines do
+        local line = lines[l]
+        local n = #line
+        local i = 1
+        local started_in = state ~= nil
+        local prefix_recorded = false
+
+        if not started_in and not line:find('["%[]') then
+            i = n + 1
         end
-    end)
-end
 
---- Quoted argument, bracket argument or bracket comment that line lnum
---- starts inside of and that begins on an earlier line, or nil.  The line
---- scanner only understands single-line literals, so this asks the tree.
-local function literal_at(lnum)
-    if not tree_root then
-        return nil
-    end
-    local row = lnum - 1
-    local node = tree_root:descendant_for_range(row, 0, row, 0)
-    while node do
-        local srow, _, erow, ecol = node:range()
-        if literal_types[node:type()] and srow < row
-            and (erow > row or (erow == row and ecol > 0)) then
-            return node
+        while i <= n do
+            if state == 'quote' then
+                local j = line:find('[\\"]', i)
+                if not j then
+                    break
+                end
+                if line:sub(j, j) == '\\' then
+                    i = j + 2
+                else
+                    state = nil
+                    if started_in and not prefix_recorded then
+                        literal_prefix[l] = j
+                        prefix_recorded = true
+                    end
+                    i = j + 1
+                end
+            elseif state == 'bracket' then
+                local pos = line:find(close_delim, i, true)
+                if not pos then
+                    break
+                end
+                local end_byte = pos + #close_delim - 1
+                state = nil
+                close_delim = nil
+                if started_in and not prefix_recorded then
+                    literal_prefix[l] = end_byte
+                    prefix_recorded = true
+                end
+                i = end_byte + 1
+            else
+                local j = line:find('[\\"#%[]', i)
+                if not j then
+                    break
+                end
+                local c = line:sub(j, j)
+                if c == '\\' then
+                    i = j + 2
+                elseif c == '"' then
+                    state = 'quote'
+                    i = j + 1
+                elseif c == '#' then
+                    local eq = line:match('^%[(=*)%[', j + 1)
+                    if eq then
+                        state = 'bracket'
+                        close_delim = ']' .. eq .. ']'
+                        i = j + 3 + #eq
+                    else
+                        break
+                    end
+                else -- '['
+                    local eq = line:match('^%[(=*)%[', j)
+                    if eq then
+                        state = 'bracket'
+                        close_delim = ']' .. eq .. ']'
+                        i = j + 2 + #eq
+                    else
+                        i = j + 1
+                    end
+                end
+            end
         end
-        node = node:parent()
+
+        if started_in and not prefix_recorded then
+            literal_prefix[l] = true
+        end
     end
-    return nil
 end
 
 --- Line lnum with the part that continues a multi-line literal blanked
 --- (byte positions are kept), so the scanner sees only code.
 local function code(lnum)
     local line = getline(lnum)
-    local node = literal_at(lnum)
-    if not node then
+    local pref = literal_prefix[lnum]
+    if not pref then
         return line
     end
-    local _, _, erow, ecol = node:range()
-    if erow > lnum - 1 then
+    if pref == true then
         return ''
     end
-    return string.rep(' ', ecol) .. line:sub(ecol + 1)
+    return string.rep(' ', pref) .. line:sub(pref + 1)
 end
 
 local function trim(text)
@@ -306,7 +370,7 @@ local function context(olnum, ocol)
         return { first = base + vim.fn.shiftwidth(), close = base, sections = plain }
     end
     local hang = vim.fn.strdisplaywidth(raw:sub(1, ocol + 1))
-    return { first = hang, close = hang, sections = plain }
+    return { first = hang, close = cmd ~= nil and base or hang, sections = plain }
 end
 
 --- Non-comment lines in (olnum, pnum] that start directly inside the call.
@@ -415,8 +479,8 @@ local function statement_indent(lnum)
 end
 
 function M.get(lnum)
-    update_tree()
-    if literal_at(lnum) then
+    scan_literals(lnum)
+    if literal_prefix[lnum] then
         return -1
     end
     local pnum = prevnonblank(lnum - 1)

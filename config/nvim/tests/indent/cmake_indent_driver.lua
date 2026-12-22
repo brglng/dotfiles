@@ -104,8 +104,8 @@ local function run()
     vim.cmd('silent write')
 
     -- 6. Lines inside multi-line bracket/quoted arguments and bracket
-    --    comments are left to the treesitter fallback, which keeps their
-    --    indentation; the code around them is reindented.
+    --    comments keep their indentation (-1); the code around them is
+    --    reindented.
     load(out .. '/literal.cmake')
     vim.cmd('normal! gg=G')
     vim.cmd('silent write')

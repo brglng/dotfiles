@@ -14,7 +14,8 @@
 "       ALL-CAPS and KEYWORD is [A-Z][A-Z0-9_]*   -> shiftwidth style
 "     - anything else                             -> hanging style
 "   Shiftwidth style: first line = opener indent + sw, ')' = opener indent.
-"   Hanging style: first line and ')' = column right after '('.
+"   Hanging style: first line = column right after '(', ')' = opener indent
+"   (or column right after '(' for bare '(' groups).
 "
 "       target_link_libraries(a PUBLIC      install(TARGETS foo
 "         b                                         DESTINATION bin)
@@ -51,7 +52,10 @@ let s:max_walk = 500
 
 let s:default_object_commands = [
       \ 'target_*', 'add_dependencies', 'set_target_properties',
-      \ 'add_executable', 'add_library', 'add_custom_target']
+      \ 'set_source_files_properties', 'set_tests_properties',
+      \ 'set_package_properties', 'add_executable', 'add_library',
+      \ 'add_custom_target', 'project', 'source_group', 'find_package',
+      \ 'fetchcontent_declare', 'externalproject_add']
 
 let s:block_cmd = '\c^\%(if\|elseif\|while\|foreach\|function\|macro\|block\)$'
 let s:kw_lone = '^[A-Z][A-Z0-9_]*$'
@@ -159,7 +163,7 @@ function! s:Context(olnum, ocol) abort
     return {'first': l:base + shiftwidth(), 'close': l:base, 'sections': l:plain}
   endif
   let l:hang = strdisplaywidth(strpart(l:raw, 0, a:ocol + 1))
-  return {'first': l:hang, 'close': l:hang, 'sections': l:plain}
+  return {'first': l:hang, 'close': l:cmd !=# '' ? l:base : l:hang, 'sections': l:plain}
 endfunction
 
 " Non-comment lines in (olnum, pnum] that start directly inside the call.

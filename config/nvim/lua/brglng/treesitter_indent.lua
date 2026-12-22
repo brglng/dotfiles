@@ -294,16 +294,13 @@ end
 
 --- Treesitter supplies bracket indentation; Lua handles C/C++ line splices
 --- (removed before syntax-tree nodes) and preprocessor alignment/post-preproc
---- recovery.  cmake runs the call-argument rules of brglng.cmake_indent first
---- and falls back to the treesitter engine for everything they do not claim.
+--- recovery.  cmake is handled directly by brglng.cmake_indent without
+--- invoking treesitter.
 function M.indentexpr()
     local lnum = vim.v.lnum
     local ft = vim.bo.filetype
     if ft == 'cmake' then
-        local claimed = require('brglng.cmake_indent').get(lnum)
-        if claimed >= 0 then
-            return claimed
-        end
+        return require('brglng.cmake_indent').get(lnum)
     end
     if ft == 'c' or ft == 'cpp' then
         local buf = vim.api.nvim_get_current_buf()

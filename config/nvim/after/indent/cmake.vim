@@ -29,8 +29,8 @@ endif
 "
 " * A standalone ')' line:
 "     - previous line ends with '('      -> same indent as previous line
-"     - previous line hangs at an open-paren column
-"                                        -> same position as previous line
+"     - previous line hangs inside an open call
+"                                        -> same indent as the call opener
 "     - otherwise (previous line indented from the line start and does not end
 "       with '(')                        -> one 'shiftwidth' less
 "
@@ -289,9 +289,9 @@ function! BrglngCMakeIndent(lnum) abort
       return indent(l:pnum)
     endif
     let l:ctx = s:StatementContext(l:pnum)
-    " Previous line hangs inside an alive call: align at the hanging column.
+    " Previous line hangs inside an alive call: align with the opener.
     if l:ctx.found && l:ctx.open && l:ctx.rest =~# '\S'
-      return s:HangCol(l:ctx.lnum, l:ctx.pcol)
+      return l:ctx.base
     endif
     return indent(l:pnum) - shiftwidth()
   endif

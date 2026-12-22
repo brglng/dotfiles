@@ -24,15 +24,23 @@ set(srcs
     main.cpp
     util.cpp # trailing (comment
     "quoted ( paren"
-    )
+)
 
 add_library(mylib STATIC
   lib.cpp
 )
 
+set_source_files_properties(lib.cpp PROPERTIES
+  COMPILE_FLAGS "-Wall"
+)
+
+set_tests_properties(mytest PROPERTIES
+  TIMEOUT 30
+)
+
 my_func(obj PUBLIC
         value
-        )
+)
 
 set(
   x
@@ -46,7 +54,7 @@ foo(a b
 install(TARGETS x
         DESTINATION bin
         COMPONENT runtime
-        )
+)
 
 list(APPEND x
      y
@@ -56,7 +64,7 @@ add_custom_command(OUTPUT out.txt
                    COMMAND
                      gen --flag
                    DEPENDS in.txt
-                   )
+)
 
 target_compile_definitions(a PRIVATE
   FOO=1
