@@ -9,6 +9,7 @@ vim.cmd("source " .. dotfiles_dir .. "/config/nvim/init.vim")
 vim.o.mousemoveevent = true
 vim.o.splitkeep = "screen"
 vim.o.termsync = true
+vim.g.clipboard = "osc52"
 vim.g.maplocalleader = "\\"
 
 if vim.g.neovide then
@@ -107,47 +108,39 @@ if not vim.uv.fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
-if vim.fn.has("win32") == 1 then
---     -- https://github.com/neovim/neovim/issues/25033#issuecomment-1717700044
---     vim.api.nvim_create_autocmd({ "BufAdd" }, {
---         callback = function()
---             local name = vim.api.nvim_buf_get_name(0)
---             if name:sub(2, 2) == ":" then
---                 name = name:gsub("\\", "/"):gsub("^%l", string.upper)
---                 vim.api.nvim_buf_set_name(0, name)
---             end
---         end,
---     })
---
---     -- https://github.com/neovim/neovim/issues/8587#issuecomment-2439415252
---     vim.api.nvim_create_autocmd({ "QuitPre" }, {
---         callback = function ()
---             local files = vim.fs.find(function (name, path)
---                 return name:match("^main%.shada%.tmp%..*")
---             end, { path = vim.fn.stdpath("data") .. "/shada" })
---             for _, file in ipairs(files) do
---                 os.remove(file)
---             end
---         end
---     })
-end
-
--- https://www.reddit.com/r/neovim/comments/f0qx2y/automatically_reload_file_if_contents_changed/
 vim.o.autoread = true
-vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter", "CursorHold", "CursorHoldI" }, {
-    pattern = "*",
-    callback = function()
-        if vim.fn.mode() ~= "c" then
-            vim.cmd("checktime")
-        end
-    end,
-})
 vim.api.nvim_create_autocmd({ "FileChangedShellPost" }, {
     pattern = "*",
     callback = function()
         vim.notify("File changed on disk. Buffer reloaded.", vim.log.levels.WARN)
     end,
 })
+
+-- Workaround for Neovim 0.13 async treesitter highlighter race (neovim#37091, #38303):
+-- while an async parse is in flight, TSHighlighter._on_range may evaluate query
+-- predicates on stale nodes whose ranges exceed the modified buffer bounds, causing
+-- vim.treesitter.get_node_text -> nvim_buf_get_text to throw "Index out of bounds".
+do
+    local orig_get_node_text = vim.treesitter.get_node_text
+    if orig_get_node_text then
+        vim.treesitter.get_node_text = function(node, source, opts)
+            local ok, res = pcall(orig_get_node_text, node, source, opts)
+            if ok then
+                return res
+            end
+            if type(source) == "number" then
+                local msg = tostring(res)
+                if not vim.api.nvim_buf_is_valid(source)
+                    or msg:find("Index out of bounds", 1, true)
+                    or msg:find("out of range", 1, true)
+                then
+                    return ""
+                end
+            end
+            error(res, 2)
+        end
+    end
+end
 
 vim.opt.viewoptions:append("folds")
 vim.opt.sessionoptions:remove("folds")
