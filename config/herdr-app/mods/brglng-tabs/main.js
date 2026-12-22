@@ -376,7 +376,7 @@ export default class Tabs extends View {
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(13).gap(7).rounded_b(9).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheetColor ?? t.background).font_medium())
-        .when(!programSheet, el => el.hover(s => s.bg(t.hover)))
+        .when(!c.active, el => el.hover(s => s.bg(t.hover)))
         .text_color(ink)
         .on_hover((hovered, cx) => {
           if (hovered === (this.hoveredTab === c.id)) return;
