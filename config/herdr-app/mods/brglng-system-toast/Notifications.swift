@@ -75,7 +75,18 @@ private final class Notifications: NSObject, NSApplicationDelegate, UNUserNotifi
     private let center = UNUserNotificationCenter.current()
 
     func run() {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments.first == "--post" {
+            // Post without starting AppKit or connecting to WindowServer so
+            // direct exec from Herdr never steals focus from the user.
+            guard arguments.count == 2, let message = Message(arguments[1]) else {
+                fail("Invalid notification payload")
+            }
+            post(message)
+            dispatchMain()
+        }
         let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
         app.delegate = self
         // Set this before AppKit finishes launching, including a cold launch on click.
         center.delegate = self
@@ -85,11 +96,6 @@ private final class Notifications: NSObject, NSApplicationDelegate, UNUserNotifi
     func applicationDidFinishLaunching(_ notification: Notification) {
         let arguments = Array(CommandLine.arguments.dropFirst())
         switch arguments.first {
-        case "--post":
-            guard arguments.count == 2, let message = Message(arguments[1]) else {
-                fail("Invalid notification payload")
-            }
-            post(message)
         case "--authorize":
             // Only explicit setup may prompt. Herdr never waits for a permission dialog.
             center.requestAuthorization(options: [.alert]) { granted, error in
@@ -125,6 +131,7 @@ private final class Notifications: NSObject, NSApplicationDelegate, UNUserNotifi
                     if let error { self.fail(error.localizedDescription) }
                     // This acknowledges admission, not banner presentation.
                     print("accepted")
+                    fflush(stdout)
                     exit(0)
                 }
             }
