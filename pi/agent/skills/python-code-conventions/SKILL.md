@@ -9,7 +9,7 @@ Apply these rules when writing or editing Python code.
 
 ## Rules
 
-- Order imports alphabetically in three groups: standard library, third-party packages, and local modules. Do not import inside functions except test-only imports.
+- Do not import inside functions except test-only imports.
 - Import types globally unless names conflict.
 - Put two blank lines between top-level functions and methods.
 - Avoid nested classes/functions unless genuinely useful, small, or explicitly requested. Lambdas are allowed.
