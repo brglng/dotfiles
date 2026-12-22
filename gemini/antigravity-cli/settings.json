@@ -8,5 +8,6 @@
   "toolPermission": "always-proceed",
   "enableTerminalSandbox": false,
   "allowNonWorkspaceAccess": true,
-  "disableSlashCommands": true
+  "disableSlashCommands": true,
+  "model": "Gemini 4 Neon (Low)"
 }
