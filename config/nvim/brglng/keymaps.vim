@@ -137,4 +137,8 @@ endif
 nnoremap <M-x> :
 inoremap <M-x> <C-o>:
 
+if has('nvim') || has('terminal')
+    tnoremap <Esc> <C-\><C-n>
+endif
+
 " vim: sw=4 ts=8 sts=4 et
