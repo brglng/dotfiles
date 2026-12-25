@@ -1,7 +1,0 @@
-{
-  "model": "poe/deepseek-v4.1-flash",
-  "reasoning": "low",
-  "timeoutMs": 300000,
-  "retries": 1000,
-  "failureMode": "defer"
-}

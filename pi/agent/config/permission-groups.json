@@ -3,14 +3,23 @@
   "allowProjectPolicyLooseningGlobal": true,
   "groups": {
     "global": {
+      "reviewerChains": {
+        "review": {
+          "ai-reviewer": {
+            "model": "openrouter/cloudflare/clef-2",
+            "thinkingLevel": "max"
+          },
+          "$": "default.review"
+        }
+      },
       "tool": {
         "read": "sandbox",
-        "write": "ask",
-        "edit": "ask",
+        "write": "default.review",
+        "edit": "default.review",
         "find": "sandbox",
         "grep": "sandbox",
         "ls": "sandbox",
-        "bash": "sandbox",
+        "bash": "review",
         "codemode": "allow",
         "ffgrep": "sandbox",
         "fffind": "sandbox",
