@@ -144,17 +144,6 @@ return {
 
     pi.setup(opts)
 
-    if vim.api.nvim_ui_send then
-      vim.api.nvim_create_autocmd("VimLeavePre", {
-        group = vim.api.nvim_create_augroup("BrglngPiProgramStatus", { clear = true }),
-        callback = function()
-          leaving = true
-          clear_status()
-          flush_status()
-        end,
-      })
-    end
-
     vim.api.nvim_create_autocmd("User", {
       group = vim.api.nvim_create_augroup("PiAutoAttention", { clear = true }),
       pattern = "PiAttentionRequested",
