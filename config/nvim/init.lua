@@ -91,7 +91,7 @@ vim.api.nvim_create_autocmd({"FileType"}, {
 vim.api.nvim_create_autocmd("TextYankPost", {
     pattern = "*",
     callback = function()
-        vim.hl.on_yank { higroup = "CurSearch", timeout = 300 }
+        vim.hl.hl_op { higroup = "CurSearch", timeout = 300 }
     end
 })
 
