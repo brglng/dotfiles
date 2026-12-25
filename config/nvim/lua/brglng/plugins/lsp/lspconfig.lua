@@ -470,6 +470,76 @@ return {
                 -- end, vim.tbl_extend('force', keymap_opts, { desc = "Format Buffer" }))
             end
         })
+
+        local diff_disabled = {}
+
+        local function sync_buf_diff_lsp(buf, in_diff)
+            if not vim.api.nvim_buf_is_valid(buf) then
+                diff_disabled[buf] = nil
+                return
+            end
+
+            if in_diff then
+                if not diff_disabled[buf] then
+                    diff_disabled[buf] = {
+                        diagnostic = vim.diagnostic.is_enabled({ bufnr = buf }),
+                        codelens = vim.lsp.codelens.is_enabled({ bufnr = buf }),
+                    }
+                end
+                if vim.diagnostic.is_enabled({ bufnr = buf }) then
+                    vim.diagnostic.enable(false, { bufnr = buf })
+                end
+                if vim.lsp.codelens.is_enabled({ bufnr = buf }) then
+                    vim.lsp.codelens.enable(false, { bufnr = buf })
+                end
+            elseif diff_disabled[buf] then
+                local prev = diff_disabled[buf]
+                diff_disabled[buf] = nil
+                if prev.diagnostic then
+                    vim.diagnostic.enable(true, { bufnr = buf })
+                end
+                if prev.codelens then
+                    vim.lsp.codelens.enable(true, { bufnr = buf })
+                end
+            end
+        end
+
+        local function sync_tab_diff_lsp()
+            local buf_in_diff = {}
+            for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+                if vim.api.nvim_win_is_valid(win) then
+                    local buf = vim.api.nvim_win_get_buf(win)
+                    buf_in_diff[buf] = buf_in_diff[buf] or vim.wo[win].diff
+                end
+            end
+            for buf, in_diff in pairs(buf_in_diff) do
+                sync_buf_diff_lsp(buf, in_diff)
+            end
+        end
+
+        local diff_lsp_group = vim.api.nvim_create_augroup('BrglngLspDiffMode', { clear = true })
+        vim.api.nvim_create_autocmd({ 'BufWinEnter', 'WinEnter', 'TabEnter', 'DiffUpdated', 'LspAttach', 'DiagnosticChanged' }, {
+            group = diff_lsp_group,
+            callback = sync_tab_diff_lsp,
+        })
+        vim.api.nvim_create_autocmd('OptionSet', {
+            group = diff_lsp_group,
+            pattern = 'diff',
+            callback = sync_tab_diff_lsp,
+        })
+        vim.api.nvim_create_autocmd({ 'WinClosed', 'CmdlineLeave' }, {
+            group = diff_lsp_group,
+            callback = function()
+                vim.schedule(sync_tab_diff_lsp)
+            end,
+        })
+        vim.api.nvim_create_autocmd('BufWipeout', {
+            group = diff_lsp_group,
+            callback = function(ev)
+                diff_disabled[ev.buf] = nil
+            end,
+        })
+        sync_tab_diff_lsp()
     end,
     keys = {
         { "<Leader>la", vim.lsp.buf.code_action, desc = "Show Diagnostics" },
