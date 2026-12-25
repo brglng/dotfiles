@@ -298,8 +298,8 @@
   "currency-cost": {
     "currencies": {
       "CNY": {
-        "usdRate": 0.14916,
-        "updatedAt": 1797932195515
+        "usdRate": 0.14972,
+        "updatedAt": 1798189647113
       }
     },
     "exchangeRateSource": {
