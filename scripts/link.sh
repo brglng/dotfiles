@@ -141,32 +141,20 @@ EOF
 )"
 }
 
-function link_herdr_tab_labels_plugin() {
-    local plugin_id="brglng.tab-labels"
-    local plugin_path="$PWD/herdr/tab-labels"
-
-    command -v herdr >/dev/null 2>&1 || return 0
-    if ! herdr status server >/dev/null 2>&1; then
-        log_warn "Herdr server is not running; rerun scripts/link.sh while Herdr is running to link the tab-label plugin."
-        return 0
-    fi
-
-    herdr plugin link "$plugin_path" --enabled
-    herdr plugin action invoke "$plugin_id.start"
-}
-
 function link_herdr_app() {
-    local app_home="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
     local path
-    for path in keys.json settings.json layouts/brglng.json \
-        themes/rose-pine.json themes/rose-pine-dawn.json \
-        mods/brglng-spaces \
-        mods/brglng-agents/main.js mods/brglng-agents/mod.json \
-        mods/brglng-tabs \
-        mods/brglng-tabs \
+    for path in \
+        keys.json \
+        layouts/brglng.json \
+        mods/brglng-agents \
         mods/brglng-prefix \
-        mods/brglng-system-toast; do
-        link "config/herdr-app/$path" "$app_home/$path"
+        mods/brglng-spaces \
+        mods/brglng-system-toast \
+        mods/brglng-tabs \
+        settings.json \
+        themes/rose-pine.json \
+        themes/rose-pine-dawn.json; do
+        link "config/herdr-app/$path"
     done
     link "config/herdr-core/config.toml" "$HOME/.config/herdr-core/config.toml"
     if [[ ! -x "$HOME/Applications/Herdr Notifications.app/Contents/MacOS/HerdrNotifications" ]]; then
