@@ -2,7 +2,7 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, appHome, readTextFile, checking, updates } from "herdr";
 
 function find(node, id) {
@@ -23,12 +23,104 @@ const expandedWidth = () => {
   return Number.isFinite(saved) && saved >= 160 ? saved : 268;
 };
 
+const FLOAT_KEY = "brglng-sidebar-float";
+const FLOAT_OPEN_DELAY_MS = 100;
+const FLOAT_COOLDOWN_MS = 500;
+
+function closeFloatingSidebar(id = shared("sidebar.float.id")) {
+  if (typeof id === "string" && id) closeOverlay(id);
+  if (shared("sidebar.float.id") !== null) setShared("sidebar.float.id", null);
+  if (shared("sidebar.float.parts") !== null) setShared("sidebar.float.parts", null);
+}
+
+function setFloatPartHover(part, hovered) {
+  const prev = shared("sidebar.float.parts");
+  const parts = prev && typeof prev === "object" ? { ...prev } : {};
+  if (Boolean(parts[part]) === hovered) return;
+  parts[part] = hovered;
+  setShared("sidebar.float.parts", parts);
+}
+
+function sidebarListSizes() {
+  const root = layout();
+  const spacesSize = find(root, "spaces")?.size;
+  const agentsSize = find(root, "agents")?.size;
+  return {
+    spaces: spacesSize ? { ...spacesSize } : { weight: 1 },
+    agents: agentsSize ? { ...agentsSize } : { weight: 1 },
+  };
+}
+
+function openFloatingSidebar() {
+  const s = sidebar();
+  if (!s || s.hidden || !narrow()) return;
+  if (Date.now() < (Number(shared("sidebar.float.cooldownUntil")) || 0)) return;
+  if (shared("sidebar.float.id")) return;
+  const sizes = sidebarListSizes();
+  setShared("sidebar.float.parts", {});
+  const id = openOverlay({
+    kind: "window",
+    frame: "none",
+    key: FLOAT_KEY,
+    at: { x: 0, y: 0 },
+    width: expandedWidth(),
+    height: 1,
+    layout: {
+      id: "floating-sidebar",
+      type: "column",
+      background: "chrome",
+      children: [
+        {
+          id: "floating-brand",
+          type: "block",
+          content: { mod: "brglng-spaces", props: { part: "top", floating: true } },
+          size: { px: 46 },
+          window_drag: true,
+        },
+        {
+          id: "floating-sidebar-lists",
+          type: "column",
+          divider: { width: 1, color: "border", hover: "accent", active: "accent" },
+          children: [
+            {
+              id: "floating-spaces",
+              type: "block",
+              content: { mod: "brglng-spaces", props: { floating: true } },
+              size: sizes.spaces,
+              min: 90,
+            },
+            {
+              id: "floating-agents",
+              type: "block",
+              content: { mod: "brglng-agents", props: { floating: true } },
+              size: sizes.agents,
+              min: 90,
+            },
+          ],
+        },
+        {
+          id: "floating-sidebar-footer",
+          type: "block",
+          content: { mod: "brglng-agents", props: { footer: true, floating: true } },
+          size: { px: 32 },
+        },
+      ],
+    },
+  });
+  setShared("sidebar.float.id", id);
+}
+
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
   const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
+  const collapsing = !narrow();
+  if (collapsing) {
+    setShared("sidebar.width", width);
+    setShared("sidebar.float.cooldownUntil", Date.now() + FLOAT_COOLDOWN_MS);
+  }
+  closeFloatingSidebar();
   // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
+  setShared("sidebar.collapsed", collapsing);
   const railWidth = window()?.platform === "macos" ? 76 : 44;
   run("layout.resize", { id: "sidebar", px: narrow() ? expandedWidth() : railWidth });
 }
@@ -92,7 +184,27 @@ function icon(p, size, color) {
 
 export default class Agents extends View {
   init(_props, cx) {
+    this.cx = cx;
+    this.railHoverTimer = null;
+    this.scrollSaveTimer = null;
+    this.scrollRestoreTimer = null;
+    this.pendingScrollRestore = null;
+    this.scrollRestoreTriggered = false;
+    this.lastAppliedScrollAt = 0;
     if (props()?.sortMenu) return;
+    if (!props()?.footer) {
+      this.scroll = ScrollHandle.new();
+      if (!checking()) {
+        if (!props()?.floating) {
+          setShared("sidebar.scroll.agents", null);
+        } else {
+          const saved = shared("sidebar.scroll.agents");
+          if (saved && typeof saved === "object" && Number.isFinite(saved.y) && saved.y > 0 && Number.isFinite(saved.viewport) && saved.viewport > 0) {
+            this.pendingScrollRestore = { y: saved.y, viewport: saved.viewport, direction: "down" };
+          }
+        }
+      }
+    }
     this.folded = new Set();
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
@@ -247,8 +359,58 @@ export default class Agents extends View {
     });
   }
 
-  footer(t) {
-    const collapsed = narrow();
+  close() {
+    if (props()?.floating && !props()?.footer && !props()?.sortMenu && !this.pendingScrollRestore) {
+      this.saveScroll("float");
+    }
+    if (this.railHoverTimer) {
+      this.railHoverTimer.cancel();
+      this.railHoverTimer = null;
+    }
+    if (this.scrollSaveTimer) {
+      this.scrollSaveTimer.cancel();
+      this.scrollSaveTimer = null;
+    }
+    if (this.scrollRestoreTimer) {
+      this.scrollRestoreTimer.cancel();
+      this.scrollRestoreTimer = null;
+    }
+  }
+
+  saveScroll(source) {
+    if (props()?.footer || props()?.sortMenu || !this.scroll) return;
+    const y = this.scroll.offset()?.y ?? 0;
+    const viewport = this.scroll.viewport_size()?.height ?? 0;
+    const prev = shared("sidebar.scroll.agents");
+    if (prev && typeof prev === "object" && prev.source === source && Math.abs((prev.y ?? 0) - y) < 0.5 && Math.abs((prev.viewport ?? 0) - viewport) < 0.5) return;
+    setShared("sidebar.scroll.agents", { y, viewport, source, at: Date.now() });
+  }
+
+  scheduleSaveScroll(cx, source) {
+    if (this.scrollSaveTimer) this.scrollSaveTimer.cancel();
+    this.scrollSaveTimer = cx.timer.after(50, () => {
+      this.scrollSaveTimer = null;
+      this.saveScroll(source);
+    });
+  }
+
+  onRailHover(hovered, cx) {
+    if (this.railHoverTimer) {
+      this.railHoverTimer.cancel();
+      this.railHoverTimer = null;
+    }
+    if (!hovered || !narrow() || sidebar()?.hidden) return;
+    if (shared("sidebar.float.id")) return;
+    if (Date.now() < (Number(shared("sidebar.float.cooldownUntil")) || 0)) return;
+    this.railHoverTimer = cx.timer.after(FLOAT_OPEN_DELAY_MS, () => {
+      this.railHoverTimer = null;
+      this.saveScroll("rail");
+      openFloatingSidebar();
+    });
+  }
+
+  footer(t, floating) {
+    const collapsed = !floating && narrow();
     // The shipped sheet-side footer: the machine menu and a Settings icon with its update badge.
     const machine = spaces().find(s => s.active)?.machine ?? null;
     const label = machine ?? "This computer";
@@ -256,19 +418,24 @@ export default class Agents extends View {
     const openMachines = () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320, props: { menu: "machines" } });
     const { app, mode } = updates();
     const badge = Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)));
-    // On the rail, each button's backdrop fills its half of the row.
+    // On the rail, each button's backdrop fills its half of the row at the same height as expanded.
     const button = (id, name, tip, action) => h_flex().id(id).flex_none().items_center().justify_center()
-      .when(collapsed, el => el.flex_1().h_full())
+      .when(collapsed, el => el.flex_1().h(26))
       .when(!collapsed, el => el.size(26).rounded(7))
       .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(tip)
       .on_click(action).child(glyph(name, 15));
     const settings = button("settings", "settings", "Settings", () => run("app.settings"))
       .relative().when(badge, el => el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)));
-    if (collapsed) return h_flex().size_full().bg(t.chrome).items_center()
+    if (collapsed) return h_flex().size_full().bg(t.chrome).items_center().border_t(1).border_color(t.border)
+      .on_hover((hovered, cx) => this.onRailHover(hovered, cx))
       .child(button("machines", machine ? "server" : "monitor", label, openMachines))
       .child(settings);
     return h_flex().size_full().bg(t.chrome).px(8).items_center().justify_between().border_t(1).border_color(t.border)
-      .child(h_flex().id("machines").h(28).min_w(0).px(8).gap(9).items_center().rounded(7)
+      .when(floating, el => el
+        .border_r(1).border_color(t.border)
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_hover((hovered) => setFloatPartHover("footer", hovered)))
+      .child(h_flex().id("machines").h(26).min_w(0).px(8).gap(9).items_center().rounded(7)
         .text_size(12.5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().on_click(openMachines)
         .child(glyph(machine ? "server" : "monitor", 15))
         .child(div().min_w(0).truncate().child(label)).child(glyph("chevron-down", 13)))
@@ -277,11 +444,13 @@ export default class Agents extends View {
 
   render(cx) {
     const t = theme();
-    if (props()?.footer) return this.footer(t);
+    const floating = Boolean(props()?.floating);
+    if (props()?.footer) return this.footer(t, floating);
     if (props()?.sortMenu) return this.sortMenu(t);
-    this.defaultSidebar(cx);
-    const width = sidebarWidth();
-    const collapsed = width < 160;
+    if (!floating) this.defaultSidebar(cx);
+    const width = floating ? expandedWidth() : sidebarWidth();
+    const collapsed = !floating && width < 160;
+    const flat = collapsed || floating;
       const sort = sortOf();
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
@@ -292,7 +461,7 @@ export default class Agents extends View {
     this.track(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
-    const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
+    const nested = new Set(flat ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
     list = list.filter((a) => a.pinned || !nested.has(a.address));
     const tabCounts = new Map();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
@@ -308,7 +477,7 @@ export default class Agents extends View {
     setAgentOrder(list.map((a) => a.address));
 
     const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
+      const subs = flat ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
@@ -365,8 +534,8 @@ export default class Agents extends View {
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       const when = this.since(a);
       const isPinned = a.pinned;
-      // Without a space header above (priority, pinned), the expanded row names its space.
-      const full = byPriority || isPinned;
+      // Without a space header above (priority, pinned, floating), the expanded row names its space.
+      const full = byPriority || isPinned || floating;
       const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
       if (collapsed) {
         const number = String(i + 1);
@@ -382,7 +551,7 @@ export default class Agents extends View {
           .id(`ag-${a.address}`)
           .w_full()
           .flex_none()
-          .h(34)
+          .h(30)
           .items_center()
           .justify_center()
           .tooltip(tooltip)
@@ -487,9 +656,51 @@ export default class Agents extends View {
           .when(!byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)))
           .child(svg("mods/workspace-chrome/chevron-right.svg").size(13).flex_none().text_color(t.dim)));
     };
-    const rows = collapsed
+    const rows = flat
       ? list.flatMap(withKids)
       : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+
+    if (collapsed && !checking() && this.scroll) {
+      const saved = shared("sidebar.scroll.agents");
+      if (saved && typeof saved === "object" && saved.source === "float" && saved.at && saved.at !== this.lastAppliedScrollAt && Number.isFinite(saved.y)) {
+        this.lastAppliedScrollAt = saved.at;
+        const currentY = this.scroll.offset()?.y ?? 0;
+        if (Math.abs(saved.y - currentY) >= 1) {
+          const vp = this.scroll.viewport_size()?.height || saved.viewport || 0;
+          if (this.scrollRestoreTimer) {
+            this.scrollRestoreTimer.cancel();
+            this.scrollRestoreTimer = null;
+          }
+          this.pendingScrollRestore = { y: saved.y, viewport: vp, direction: saved.y > currentY ? "down" : "up" };
+          this.scrollRestoreTriggered = false;
+        }
+      }
+    }
+    let children = rows;
+    if ((floating || collapsed) && this.pendingScrollRestore && rows.length > 0 && this.scroll && !checking()) {
+      const { y, viewport, direction } = this.pendingScrollRestore;
+      const vp = this.scroll.viewport_size()?.height || viewport;
+      const anchorTop = direction === "down" ? Math.max(0, y + vp - 1) : Math.max(0, y);
+      children = [...rows, div().id("agents-scroll-restore-anchor").absolute().top(anchorTop).h(1).w(0)];
+      if (!this.scrollRestoreTriggered) {
+        this.scrollRestoreTriggered = true;
+        this.scroll.scroll_to_item(rows.length);
+        const count = rows.length;
+        this.scrollRestoreTimer = this.cx.timer.after(40, (cx) => {
+          this.scrollRestoreTimer = null;
+          const actualY = this.scroll.offset()?.y ?? 0;
+          if (Math.abs(actualY - y) > 18) {
+            const curVp = this.scroll.viewport_size()?.height || vp;
+            const fallbackIdx = direction === "down"
+              ? Math.min(count - 1, Math.max(0, Math.round((y + curVp) / 30) - 1))
+              : Math.min(count - 1, Math.max(0, Math.round(y / 30)));
+            this.scroll.scroll_to_item(fallbackIdx);
+          }
+          this.pendingScrollRestore = null;
+          cx.notify();
+        });
+      }
+    }
 
     // The shipped sheet-side heading: "Agents 12", and how many need you when grouped by space.
     const needs = byPriority ? 0 : list.filter(a => a.status === "blocked").length;
@@ -498,7 +709,12 @@ export default class Agents extends View {
       .min_h(0)
       .bg(t.chrome)
       .text_size(13)
-      .when(!collapsed, (el) =>
+      .when(collapsed, (el) => el.on_hover((hovered, cx) => this.onRailHover(hovered, cx)))
+      .when(floating, (el) => el
+        .border_r(1).border_color(t.border)
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_hover((hovered) => setFloatPartHover("agents", hovered)))
+      .when(!flat, (el) =>
         el.child(
           h_flex()
             .mx(8)
@@ -531,14 +747,17 @@ export default class Agents extends View {
             ),
         ),
       )
-      .when(list.length === 0 && !collapsed, (el) =>
+      .when(list.length === 0 && !flat, (el) =>
         el.child(div().px(16).text_size(12).line_height("18px").text_color(t.dim)
           .tooltip("Older versions and agents inside tmux may not report it.")
           .child("Agents show up here once they report their status.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).when(!collapsed, el => el.px(8))
-        .overflow_y_scrollbar().mode("hover").children(rows))
-      .when(collapsed, (el) =>
+      .child(v_flex().id("ag-list").relative().flex_1().min_h(0).when(!collapsed, el => el.px(8))
+        .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
+        .when(collapsed, el => el.on_scroll_wheel((_e, cx) => this.scheduleSaveScroll(cx, "rail")))
+        .when(floating, el => el.on_scroll_wheel((_e, cx) => this.scheduleSaveScroll(cx, "float")))
+        .children(children))
+      .when(flat, (el) =>
         el.child(
           h_flex()
             .id("collapse")
@@ -547,13 +766,15 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_center()
+            .gap(6)
             .text_size(13)
             .text_color(t.dim)
             .cursor_pointer()
             .hover((s) => s.bg(t.hover).text_color(t.foreground))
             .tooltip("Expand sidebar")
             .on_click(toggleSidebar)
-            .child("»"),
+            .child("»")
+            .when(floating, (b) => b.child(div().text_size(11.5).child("Expand sidebar"))),
         ),
       );
   }

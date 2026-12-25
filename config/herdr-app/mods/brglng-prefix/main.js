@@ -106,7 +106,14 @@ function toggleSidebar() {
   else if (typeof remembered === "number" && Number.isFinite(remembered) && remembered >= 160) wide = remembered;
   const railWidth = windowState()?.platform === "macos" ? 76 : 44;
   const px = expand ? wide : railWidth;
-  if (!expand && expanded) setShared("sidebar.width", width);
+  if (!expand && expanded) {
+    setShared("sidebar.width", width);
+    setShared("sidebar.float.cooldownUntil", Date.now() + 500);
+  }
+  const floatId = shared("sidebar.float.id");
+  if (typeof floatId === "string" && floatId) closeOverlay(floatId);
+  if (shared("sidebar.float.id") !== null) setShared("sidebar.float.id", null);
+  if (shared("sidebar.float.parts") !== null) setShared("sidebar.float.parts", null);
   setShared("sidebar.collapsed", !expand);
   if (sidebar.hidden) run("layout.show", { id: sidebar.id });
   if (width !== px) run("layout.resize", { id: sidebar.id, px });
