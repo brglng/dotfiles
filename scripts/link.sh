@@ -178,7 +178,6 @@ function link_common() {
     link "pi/agent/extensions/contextual-ctrl-c.ts"
     link "pi/agent/extensions/disable-questionnaire.ts"
     link "pi/agent/extensions/escape-system-prompt-slashes.ts"
-    link "pi/agent/extensions/pi-auto-review/config.json"
     link "pi/agent/extensions/pi-bailian/config.json"
     link "pi/agent/extensions/pi-custom-providers/poe.json"
     link "pi/agent/extensions/pi-currency-cost/config.json"
