@@ -5,7 +5,7 @@
   "readOnly": false,
   "skipPermissions": true,
   "defaultModel": "gemini-4-hydrogen",
-  "defaultThinking": "medium",
+  "defaultThinking": "low",
   "askTool": true,
   "webTools": true,
   "backgroundWatch": true,
@@ -14,8 +14,8 @@
   "systemPrompt": true,
   "inactivityTimeoutMin": 5,
   "approvals": {
-    "gateMode": "auto",
-    "mode": "ask"
+    "gateMode": "off",
+    "mode": "allow"
   },
   "acp": {
     "usageEstimate": "estimate",
