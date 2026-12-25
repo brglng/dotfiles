@@ -113,10 +113,18 @@ return {
           end
         end, { buffer = ev.buf, desc = "Interrupt Pi or clear prompt" })
         vim.keymap.set("i", "<C-d>", function()
-          if pi.is_visible() then
-            pi.stop()
+          local line_count = vim.api.nvim_buf_line_count(ev.buf)
+          local first_line = vim.api.nvim_buf_get_lines(ev.buf, 0, 1, false)[1] or ""
+          if line_count <= 1 and first_line == "" then
+            vim.schedule(function()
+              if pi.is_visible() then
+                pi.stop()
+              end
+            end)
+            return ""
           end
-        end, { buffer = ev.buf, desc = "Toggle Pi chat" })
+          return "<Del>"
+        end, { buffer = ev.buf, expr = true, desc = "Close Pi if prompt is empty, otherwise delete character" })
         vim.keymap.set("i", "<C-l>", "<Cmd>PiSelectModel<CR>", { buffer = ev.buf, desc = "Select Pi model" })
         vim.keymap.set("i", "<C-k>", "<Cmd>PiSelectThinking<CR>", { buffer = ev.buf, desc = "Select Pi thinking level" })
       end,
