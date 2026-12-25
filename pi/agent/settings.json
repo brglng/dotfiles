@@ -283,16 +283,16 @@
     "replyMetrics": true
   },
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.7.0",
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.8.0",
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
     "{\"source\":\"npm:@gotgenes/pi-nocd\",\"scope\":\"user\"}": "2.0.0",
     "{\"source\":\"npm:pi-interactive-shell\",\"scope\":\"user\"}": "0.18.0",
     "{\"source\":\"npm:@furbyhaxx/pi-session-naming\",\"scope\":\"user\"}": "0.2.1",
-    "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.14.2",
-    "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.13",
-    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.23.12",
+    "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.15.1",
+    "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.14",
+    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.24.1",
     "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.20",
-    "{\"source\":\"npm:@narumitw/pi-usage\",\"scope\":\"user\"}": "0.72.0",
+    "{\"source\":\"npm:@narumitw/pi-usage\",\"scope\":\"user\"}": "0.72.1",
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.91.0"
   },
   "currency-cost": {
