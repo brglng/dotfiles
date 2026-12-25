@@ -9,13 +9,16 @@
   "defaultThinkingLevel": "medium",
   "defaultTools": [
     "+codemode",
-    "+tool_search"
+    "+tool_search",
+    "+find",
+    "+grep",
+    "+ls"
   ],
   "session": {
     "titleGeneration": {
       "enabled": true,
       "language": "auto",
-      "model": "openrouter/deepseek/deepseek-v4.1-flash-1017:medium",
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1214:medium",
       "retries": 1000,
       "emojis": true,
       "maxLength": 52,
@@ -63,8 +66,8 @@
         ]
       },
       "reviewer": {
-        "model": "openai-codex/gpt-6.2-sol",
-        "thinking": "xhigh",
+        "model": "openai-codex/gpt-6.1-sol",
+        "thinking": "max",
         "tools": [
           "codemode",
           "read",
