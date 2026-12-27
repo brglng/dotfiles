@@ -4,8 +4,8 @@
       "reviewerChains": {
         "review": {
           "ai-reviewer": {
-            "model": "openai-codex/gpt-6-luna",
-            "thinkingLevel": "medium"
+            "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+            "thinkingLevel": "high"
           },
           "$": "default.review"
         }
