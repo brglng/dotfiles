@@ -18,7 +18,7 @@
     "titleGeneration": {
       "enabled": true,
       "language": "auto",
-      "model": "openrouter/deepseek/deepseek-v4.1-flash-1214:medium",
+      "model": "openrouter/deepseek/deepseek-v4.1-flash-1214:max",
       "retries": 1000,
       "emojis": true,
       "maxLength": 52,
@@ -305,7 +305,7 @@
     "currencies": {
       "CNY": {
         "usdRate": 0.14972,
-        "updatedAt": 1798351057782
+        "updatedAt": 1798352572783
       }
     },
     "exchangeRateSource": {
