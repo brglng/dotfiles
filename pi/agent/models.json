@@ -139,8 +139,8 @@
           }
         },
         {
-          "id": "deepseek-v4.1-flash-1214",
-          "name": "DeepSeek v4.1 Flash 1214",
+          "id": "deepseek-v4.1-flash-1017",
+          "name": "DeepSeek v4.1 Flash 1017",
           "reasoning": true,
           "input": ["text", "image"],
           "contextWindow": 500000,
