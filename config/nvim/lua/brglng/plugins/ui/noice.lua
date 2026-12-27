@@ -323,17 +323,6 @@ return {
                     find = "heartbeat failed"
                 },
                 opts = { skip = true }
-            },
-            {
-                filter = {
-                    event = "notify",
-                    error = true,
-                    cond = function(message)
-                        return message.opts and type(message.opts.title) == "string"
-                            and message.opts.title:find("Codeium", 1, true) ~= nil
-                    end,
-                },
-                opts = { skip = true }
             }
         }
     },
