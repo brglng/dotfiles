@@ -5,7 +5,7 @@
         "review": {
           "ai-reviewer": {
             "model": "openai-codex/gpt-6-luna",
-            "thinkingLevel": "max"
+            "thinkingLevel": "medium"
           },
           "$": "default.review"
         }
