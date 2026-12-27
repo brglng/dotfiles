@@ -199,7 +199,6 @@ function link_common() {
     link "pi-lens/config.json"
 
     link "herdr/config.toml" "$HOME/.config/herdr/config.toml"
-    link_herdr_tab_labels_plugin
 
     link "clang-format"
     link "zimrc"
