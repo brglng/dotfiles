@@ -49,7 +49,7 @@ return {
     },
     title = {
       enabled = true,
-      model = "poe/deepseek-v4.1-flash-1017"
+      model = "antigravity/gemini-helium"
     },
     prompt = {
       keys = {
