@@ -10,11 +10,6 @@ return {
   main = "pi",
   opts = {
     abort = { enabled = false },
-    compaction = {
-      extension = {
-        enabled = false,
-      }
-    },
     layout = {
       default = "side",
       side = {
@@ -34,6 +29,12 @@ return {
       auto_open = false,
       open_with_chat = false,
     },
+    attention = {
+      auto_open_on_prompt_focus = true,
+    },
+    subagent = {
+      enabled = true,
+    },
     todo = {
       enabled = true,
       panel = {
@@ -41,16 +42,24 @@ return {
         open_with_chat = false,
       },
     },
-    subagent = {
+    compaction = {
+      extension = {
+        enabled = false,
+      }
+    },
+    title = {
       enabled = true,
+      model = "poe/deepseek-v4.1-flash-1017"
+    },
+    prompt = {
+      keys = {
+        cycle_thinking = false,
+      }
     },
     ask = {
       keys = {
         cancel = { "<C-c>", "ZQ" }
       }
-    },
-    attention = {
-      auto_open_on_prompt_focus = true,
     },
     verbs = {
       use_defaults = false,
