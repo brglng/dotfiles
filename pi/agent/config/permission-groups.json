@@ -1,12 +1,10 @@
 {
-  "defaultGroup": "global",
-  "allowProjectPolicyLooseningGlobal": true,
   "groups": {
     "global": {
       "reviewerChains": {
         "review": {
           "ai-reviewer": {
-            "model": "openrouter/cloudflare/clef-2",
+            "model": "poe/deepseek-v4.1-flash-1017",
             "thinkingLevel": "max"
           },
           "$": "default.review"
@@ -23,6 +21,7 @@
         "codemode": "allow",
         "ffgrep": "sandbox",
         "fffind": "sandbox",
+        "fff-multi-grep": "sandbox",
 
         "agy_web_search": "allow",
         "agy_read_url": "allow",
@@ -64,8 +63,11 @@
       },
       "userShell": "sandbox",
       "sandbox": {
+        "network": "default.sandbox",
+        "unixSockets": "default.sandbox",
+        "unauthenticatedSocksProxy": "default.sandbox",
         "filesystem": {
-          "/**": "allowRead",
+          "/**": "review",
           "": "default.sandbox"
         }
       }
