@@ -86,7 +86,7 @@ return {
             })
         end,
         -- fps = 15,
-        top_down = false,
+        top_down = true,
     },
     config = function(_, opts)
         local notify = require("notify")
