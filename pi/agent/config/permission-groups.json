@@ -4,7 +4,7 @@
       "reviewerChains": {
         "review": {
           "ai-reviewer": {
-            "model": "poe/deepseek-v4.1-flash-1017",
+            "model": "openai-codex/gpt-6-luna",
             "thinkingLevel": "max"
           },
           "$": "default.review"
