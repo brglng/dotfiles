@@ -6,6 +6,7 @@
           "ai-reviewer": {
             "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
             "thinkingLevel": "high"
+            "failureMode": "defer"
           },
           "$": "default.review"
         }
@@ -66,10 +67,7 @@
         "network": "default.sandbox",
         "unixSockets": "default.sandbox",
         "unauthenticatedSocksProxy": "default.sandbox",
-        "filesystem": {
-          "/**": "review",
-          "": "default.sandbox"
-        }
+        "filesystem": "default.sandbox"
       }
     }
   }

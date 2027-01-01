@@ -51,10 +51,12 @@ if [[ -n "${ADD_FILE:-}" ]]; then
     printf '%%TSD-Header-###%%added\n' > "$TEST_ROOT/prefix space/$ADD_FILE"
 fi
 test -d "$TEST_ROOT/wrapper space/.brew-no-sandbox.lock"
+sandbox_target="$TEST_REPO/${SANDBOX_TARGET:-Library/Homebrew/sandbox.rb}"
+sandbox_original="${SANDBOX_ORIGINAL:-$TEST_ROOT/originals/sandbox}"
 if [[ "${EXPECT_PATCH:-1}" == 1 ]]; then
-    grep -q 'temporary brew sandbox bypass' "$TEST_REPO/Library/Homebrew/sandbox.rb"
+    grep -q 'temporary brew sandbox bypass' "$sandbox_target"
 else
-    cmp "$TEST_REPO/Library/Homebrew/sandbox.rb" "$TEST_ROOT/originals/sandbox"
+    cmp "$sandbox_target" "$sandbox_original"
 fi
 if [[ "${CHECK_UPDATE_LOCK:-0}" == 1 ]]; then
     status=0
@@ -69,7 +71,7 @@ cat > "$root/bin/nvim" <<'NVIM'
 #!/bin/bash
 set -eu
 # Assert restoration precedes decryption and lock release follows it.
-cmp "$TEST_REPO/Library/Homebrew/sandbox.rb" "$TEST_ROOT/originals/sandbox"
+cmp "$TEST_REPO/${SANDBOX_TARGET:-Library/Homebrew/sandbox.rb}" "${SANDBOX_ORIGINAL:-$TEST_ROOT/originals/sandbox}"
 test -d "$TEST_ROOT/wrapper space/.brew-no-sandbox.lock"
 if [[ "${CHECK_UPDATE_LOCK:-0}" == 1 ]]; then
     status=0
@@ -143,8 +145,8 @@ run_case() {
         exit 1
     fi
     test ! -d "$root/wrapper space/.brew-no-sandbox.lock"
-    cmp "$TEST_REPO/Library/Homebrew/sandbox.rb" "$root/originals/sandbox"
-    [[ "$(metadata "$TEST_REPO/Library/Homebrew/sandbox.rb")" == "$sandbox_metadata" ]]
+    cmp "$TEST_REPO/${SANDBOX_TARGET:-Library/Homebrew/sandbox.rb}" "${SANDBOX_ORIGINAL:-$TEST_ROOT/originals/sandbox}"
+    [[ "$(metadata "$TEST_REPO/${SANDBOX_TARGET:-Library/Homebrew/sandbox.rb}")" == "${SANDBOX_METADATA:-$sandbox_metadata}" ]]
     [[ "$(metadata "$root/prefix space/Cellar/pkg/nested space/source.rb")" == "$source_metadata" ]]
 }
 assert_decrypt() { test -f "$root/decrypted"; }
@@ -293,6 +295,68 @@ run_case 127 install x
 assert_no_decrypt
 grep -q 'brew was not found' "$root/output"
 mv "$root/saved-brew" "$root/bin/brew"
+# Split Homebrew sandbox layout: sandbox.rb has no use_for?, sandbox/executables.rb defines it.
+split_repo="$root/split-repo"
+mkdir -p "$split_repo/Library/Homebrew/sandbox"
+cat > "$split_repo/Library/Homebrew/sandbox.rb" <<'RUBY'
+class Sandbox
+  def self.available?
+    false
+  end
+end
+require_relative "sandbox/executables"
+RUBY
+cat > "$split_repo/Library/Homebrew/sandbox/executables.rb" <<'RUBY'
+class Sandbox
+  def self.use_for?(step, warn_without_sandbox: true)
+    true
+  end
+end
+RUBY
+cp "$split_repo/Library/Homebrew/sandbox.rb" "$root/originals/split-sandbox"
+cp "$split_repo/Library/Homebrew/sandbox/executables.rb" "$root/originals/split-executables"
+add_metadata "$split_repo/Library/Homebrew/sandbox.rb"
+add_metadata "$split_repo/Library/Homebrew/sandbox/executables.rb"
+split_sandbox_metadata=$(metadata "$split_repo/Library/Homebrew/sandbox.rb")
+split_executables_metadata=$(metadata "$split_repo/Library/Homebrew/sandbox/executables.rb")
+export TEST_REPO="$split_repo"
+export SANDBOX_TARGET='Library/Homebrew/sandbox/executables.rb'
+export SANDBOX_ORIGINAL="$root/originals/split-executables"
+export SANDBOX_METADATA="$split_executables_metadata"
+run_case 0 install x
+assert_decrypt
+cmp "$split_repo/Library/Homebrew/sandbox.rb" "$root/originals/split-sandbox"
+[[ "$(metadata "$split_repo/Library/Homebrew/sandbox.rb")" == "$split_sandbox_metadata" ]]
+# Duplicate declaration across sandbox.rb and sandbox/executables.rb must fail safely.
+cat > "$split_repo/Library/Homebrew/sandbox.rb" <<'RUBY'
+class Sandbox
+  def self.use_for?(step)
+    true
+  end
+end
+RUBY
+run_case 1 install x
+assert_no_decrypt
+! grep -q '^main' "$root/events"
+grep -q 'could not identify exactly one compatible Sandbox.use_for? declaration' "$root/output"
+# Missing declaration across all sandbox files must fail safely.
+cat > "$split_repo/Library/Homebrew/sandbox.rb" <<'RUBY'
+class Sandbox
+end
+RUBY
+cat > "$split_repo/Library/Homebrew/sandbox/executables.rb" <<'RUBY'
+class Sandbox
+end
+RUBY
+cp "$split_repo/Library/Homebrew/sandbox/executables.rb" "$root/originals/split-executables"
+SANDBOX_METADATA=$(metadata "$split_repo/Library/Homebrew/sandbox/executables.rb")
+export SANDBOX_METADATA
+run_case 1 install x
+assert_no_decrypt
+! grep -q '^main' "$root/events"
+grep -q 'could not identify exactly one compatible Sandbox.use_for? declaration' "$root/output"
+unset SANDBOX_TARGET SANDBOX_ORIGINAL SANDBOX_METADATA
+export TEST_REPO="$root/prefix space/Homebrew"
 # Real Lua failure/legacy-default tests use only this temporary fixture tree.
 "$REAL_NVIM" --headless -u NONE -l "$source_dir/tests/decrypt_files.lua" \
     "$root/wrapper space/decrypt_files.lua" "$root"

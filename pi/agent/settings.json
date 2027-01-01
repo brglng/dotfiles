@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.11.0",
+  "lastChangelogVersion": "1.12.0",
   "theme": "rosepine-light/rosepine-dark",
   "showHardwareCursor": true,
   "tuiMode": "fullscreen",
@@ -20,14 +20,7 @@
       "language": "auto",
       "model": "openrouter/deepseek/deepseek-v4.1-flash-1214:high",
       "retries": 1000,
-      "emojis": true,
-      "maxLength": 52,
-      "scopeMaxLength": 12,
-      "maxMessageCount": -1,
-      "includeTools": true,
-      "useTags": true,
-      "builtinTags": true,
-      "tags": []
+      "maxMessageCount": -1
     },
     "browser": {
       "enabled": false
@@ -258,7 +251,8 @@
     "npm:pi-tidy",
     "npm:pi-starline",
     "npm:@narumitw/pi-usage",
-    "~/github/brglng/pi-permission-groups"
+    "~/github/brglng/pi-permission-groups",
+    "npm:pi-openai-codex-fast"
   ],
   "hideThinkingBlock": false,
   "retry": {
@@ -296,16 +290,18 @@
     "{\"source\":\"npm:@furbyhaxx/pi-session-naming\",\"scope\":\"user\"}": "0.2.1",
     "{\"source\":\"npm:pi-tidy\",\"scope\":\"user\"}": "0.15.1",
     "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.14",
-    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.24.5",
+    "{\"source\":\"npm:@estebanforge/pi-antigravity-bridge\",\"scope\":\"user\"}": "1.24.9",
     "{\"source\":\"npm:@buyong/pi-devin\",\"scope\":\"user\"}": "0.1.21",
-    "{\"source\":\"npm:@narumitw/pi-usage\",\"scope\":\"user\"}": "0.73.0",
-    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.91.0"
+    "{\"source\":\"npm:@narumitw/pi-usage\",\"scope\":\"user\"}": "0.74.0",
+    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.91.0",
+    "{\"source\":\"npm:pi-openai-codex-fast\",\"scope\":\"user\"}": "0.0.36",
+    "{\"source\":\"~/github/brglng/pi-permission-groups\",\"scope\":\"user\"}": "0.35.0"
   },
   "currency-cost": {
     "currencies": {
       "CNY": {
-        "usdRate": 0.14972,
-        "updatedAt": 1798355995289
+        "usdRate": 0.1501,
+        "updatedAt": 1798724180119
       }
     },
     "exchangeRateSource": {

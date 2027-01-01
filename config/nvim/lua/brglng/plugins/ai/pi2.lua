@@ -49,7 +49,9 @@ return {
     },
     title = {
       enabled = true,
-      model = "antigravity/gemini-helium"
+      model = "openrouter/deepseek/deepseek-v4.1-flash-1214",
+      max_chars = 52,
+      max_width = 80,
     },
     prompt = {
       keys = {

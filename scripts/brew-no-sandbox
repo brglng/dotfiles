@@ -375,7 +375,60 @@ if ! brew_repository=$(HOMEBREW_NO_AUTO_UPDATE=1 "$brew_bin" --repository); then
     exit 1
 fi
 
-sandbox_source="$brew_repository/Library/Homebrew/sandbox.rb"
+sandbox_candidates=()
+if [[ -f "$brew_repository/Library/Homebrew/sandbox.rb" ]]; then
+    sandbox_candidates+=("$brew_repository/Library/Homebrew/sandbox.rb")
+fi
+for candidate in "$brew_repository/Library/Homebrew/sandbox/"*.rb; do
+    if [[ -f "$candidate" ]]; then
+        sandbox_candidates+=("$candidate")
+    fi
+done
+if [[ "${#sandbox_candidates[@]}" -eq 0 ]]; then
+    error "Homebrew's sandbox source was not found under $brew_repository/Library/Homebrew."
+    exit 1
+fi
+for candidate in "${sandbox_candidates[@]}"; do
+    if [[ ! -r "$candidate" ]]; then
+        error "Homebrew's sandbox source is not readable: $candidate"
+        exit 1
+    fi
+    if grep -Fq 'brglng/dotfiles: temporary brew sandbox bypass' "$candidate"; then
+        error "a temporary sandbox bypass is already present in $candidate; refusing to alter it."
+        exit 1
+    fi
+done
+
+find_sandbox_source() {
+    perl - "$@" <<'PERL'
+use strict;
+use warnings;
+
+my @matches;
+my $total = 0;
+for my $file (@ARGV) {
+    open my $input, '<', $file or die "cannot read $file: $!\n";
+    local $/;
+    my $source = <$input>;
+    close $input or die "cannot close $file: $!\n";
+
+    my $count = () = $source =~ m{^[ \t]*def[ \t]+self\.use_for\?(?=[ \t(\n])}gm;
+    if ($count > 0) {
+        $total += $count;
+        push @matches, $file;
+    }
+}
+die "expected exactly one Sandbox.use_for? method declaration across Homebrew sandbox sources, found $total\n"
+    unless $total == 1 && @matches == 1;
+print $matches[0];
+PERL
+}
+
+if ! sandbox_source=$(find_sandbox_source "${sandbox_candidates[@]}"); then
+    error "could not identify exactly one compatible Sandbox.use_for? declaration under $brew_repository/Library/Homebrew."
+    exit 1
+fi
+
 if [[ ! -f "$sandbox_source" || ! -r "$sandbox_source" || ! -w "$sandbox_source" ]]; then
     error "Homebrew's sandbox source is not a readable, writable file: $sandbox_source"
     exit 1
@@ -400,12 +453,7 @@ source_metadata=$(metadata_signature "$sandbox_source") || {
     exit 1
 }
 
-if grep -Fq 'brglng/dotfiles: temporary brew sandbox bypass' "$sandbox_source"; then
-    error "a temporary sandbox bypass is already present in $sandbox_source; refusing to alter it."
-    exit 1
-fi
-
-# All staging files are adjacent to sandbox.rb for same-filesystem atomic replacement.
+# All staging files are adjacent to sandbox_source for same-filesystem atomic replacement.
 backup=$(mktemp "$sandbox_source.brew-no-sandbox-backup.XXXXXX") || {
     error "could not create a backup of $sandbox_source."
     exit 1
